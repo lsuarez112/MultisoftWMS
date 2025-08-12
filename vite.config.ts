@@ -12,4 +12,12 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  server: {
+    proxy: {
+      '/getData': {
+        target: 'http://localhost:88',
+        changeOrigin: true
+      }
+    }
+  }
 });
