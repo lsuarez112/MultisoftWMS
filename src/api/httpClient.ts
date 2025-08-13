@@ -9,21 +9,22 @@ export type HttpOptions = {
     headers?: Record<string, string>;
     timeoutMs?: number;
     acceptedStatusCodes?: string[];
+    credentials?: RequestCredentials;
 };
 
 type HttpClientConfig = {
-    baseURL: string;
+    baseURL?: string;
     getAuthToken?: () => string | null;
     defaultHeaders?: Record<string, string>;
     defaultTimeoutMs?: number;
     acceptedStatusCodes?: string[];
     throttleMs?: number;
     loginRedirectUrl?: string;
+    defaultCredentials?: RequestCredentials;
 };
 
 export class HttpClient {
     private lastRequestAt = 0;
-
     private cfg: HttpClientConfig;
 
     constructor(cfg: HttpClientConfig) {
@@ -33,9 +34,7 @@ export class HttpClient {
     private async throttle() {
         const now = Date.now();
         const waitFor = (this.cfg.throttleMs ?? 0) - (now - this.lastRequestAt);
-        if (waitFor > 0) {
-            await new Promise(r => setTimeout(r, waitFor));
-        }
+        if (waitFor > 0) await new Promise(r => setTimeout(r, waitFor));
         this.lastRequestAt = Date.now();
     }
 
@@ -51,9 +50,10 @@ export class HttpClient {
             headers = {},
             timeoutMs = this.cfg.defaultTimeoutMs ?? 60_000,
             acceptedStatusCodes = this.cfg.acceptedStatusCodes ?? ['OK', 'SUCCESS'],
+            credentials = this.cfg.defaultCredentials ?? 'same-origin',
         } = options;
 
-        const url = this.cfg.baseURL ? `${this.cfg.baseURL}${path}` : path;
+        const url = (this.cfg.baseURL ?? '') + path;
 
         const finalHeaders: Record<string, string> = {
             'Content-Type': 'application/json',
@@ -65,7 +65,7 @@ export class HttpClient {
         if (token) finalHeaders['Authorization'] = `Bearer ${token}`;
 
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), timeoutMs);
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
         try {
             const res = await fetch(url, {
@@ -73,30 +73,33 @@ export class HttpClient {
                 headers: finalHeaders,
                 body: body != null ? JSON.stringify(body) : undefined,
                 signal: ctrl.signal,
+                credentials,
             });
 
-            const data = (await res.json()) as TResp;
+            // Si el backend puede responder sin body (204), evitamos JSON error
+            const text = await res.text();
+            const data = (text ? JSON.parse(text) : {}) as TResp;
 
-            if (data?.status === 'UNAUTHENTICATED') {
-                console.warn('Usuario no autenticado, redirigiendo al login...');
-                if (this.cfg.loginRedirectUrl) {
-                    window.location.href = this.cfg.loginRedirectUrl;
-                }
+            // Manejo centralizado de sesión
+            if ((data as any)?.status === 'UNAUTHENTICATED') {
+                try {
+                    localStorage.removeItem('token');
+                    sessionStorage.clear();
+                } catch { }
+                if (this.cfg.loginRedirectUrl) window.location.href = this.cfg.loginRedirectUrl;
                 throw new Error('Usuario no autenticado');
             }
 
-            if (!acceptedStatusCodes.includes(String(data?.status))) {
-                throw new Error(`MTS Error @ ${path}: ${data?.statusMsg ?? 'Unknown status'}`);
+            if (!acceptedStatusCodes.includes(String((data as any)?.status))) {
+                throw new Error(`MTS Error @ ${path}: ${(data as any)?.statusMsg ?? 'Unknown status'}`);
             }
 
             return data;
         } catch (err: any) {
-            if (err?.name === 'AbortError') {
-                throw new Error(`Timeout @ ${path} (${timeoutMs}ms)`);
-            }
+            if (err?.name === 'AbortError') throw new Error(`Timeout @ ${path} (${timeoutMs}ms)`);
             throw new Error(err?.message ?? `HTTP error @ ${path}`);
         } finally {
-            clearTimeout(t);
+            clearTimeout(timer);
         }
     }
 
@@ -106,5 +109,17 @@ export class HttpClient {
 
     post<T extends MTSResponseBase = MTSResponseBase>(path: string, body?: unknown, opts?: Omit<HttpOptions, 'method'>) {
         return this.request<T>(path, { ...opts, method: 'POST', body });
+    }
+
+    put<T extends MTSResponseBase = MTSResponseBase>(path: string, body?: unknown, opts?: Omit<HttpOptions, 'method'>) {
+        return this.request<T>(path, { ...opts, method: 'PUT', body });
+    }
+
+    patch<T extends MTSResponseBase = MTSResponseBase>(path: string, body?: unknown, opts?: Omit<HttpOptions, 'method'>) {
+        return this.request<T>(path, { ...opts, method: 'PATCH', body });
+    }
+
+    delete<T extends MTSResponseBase = MTSResponseBase>(path: string, opts?: Omit<HttpOptions, 'method' | 'body'>) {
+        return this.request<T>(path, { ...opts, method: 'DELETE' });
     }
 }
