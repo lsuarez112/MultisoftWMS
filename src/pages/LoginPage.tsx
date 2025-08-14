@@ -1,170 +1,247 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AuthAPI } from '@/api/auth.api';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-import {
-  Box,
-  Paper,
-  Typography,
-  TextField,
-  Button,
-  Alert,
-  Stack,
-  IconButton,
-  InputAdornment,
-  FormControlLabel,
-  Checkbox,
-  Divider
-} from '@mui/material';
-import { Visibility, VisibilityOff, Refresh } from '@mui/icons-material';
+import { AuthAPI } from '@/modules/auth/api/auth.api';
+import { 
+  MTSButton, 
+  MTSInput, 
+  MTSCard, 
+  MTSCardHeader, 
+  MTSCardContent, 
+  MTSCardActions,
+  MTSBadge, 
+  MTSCheckbox,
+  MTSIcon
+} from '@/components';
+import { useTheme } from '@/theme/ThemeContext';
 
 export default function LoginPage() {
-  const nav = useNavigate();
-  const [user, setUser] = useState('');
-  const [pass, setPass] = useState('');
-  const [nonce, setNonce] = useState('');
+  const navigate = useNavigate();
+  const { theme, setThemeByName } = useTheme();
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [showPass, setShowPass] = useState(false);
-  const [remember, setRemember] = useState<boolean>(() => localStorage.getItem('remember') === '1');
+  const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState('');
+  const [formData, setFormData] = useState({
+    username: '',
+    password: '',
+  });
 
-  const canSubmit = useMemo(
-    () => !loading && !!nonce && user.trim().length > 0 && pass.length > 0,
-    [loading, nonce, user, pass]
-  );
-
+  // Aplicar tema de MultiSoft por defecto
   useEffect(() => {
-    (async () => {
+    setThemeByName('multisoft');
+  }, [setThemeByName]);
+
+  // Inicializar nonce al cargar
+  useEffect(() => {
+    const initAuth = async () => {
       try {
-        const init = await AuthAPI.init(); // crea cookie + nonce en el back
+        const init = await AuthAPI.init();
         setNonce(init.nonce);
       } catch (e: any) {
-        setErr(e?.message ?? 'No se pudo inicializar el login');
+        setError(e?.message ?? 'No se pudo inicializar el login');
       }
-    })();
+    };
+    initAuth();
   }, []);
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Limpiar error cuando el usuario empieza a escribir
+    if (error) {
+      setError(null);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    
+    if (!formData.username.trim() || !formData.password.trim()) {
+      setError('Por favor completa todos los campos');
+      return;
+    }
 
-    setErr(null);
+    if (!nonce) {
+      setError('Sistema no inicializado. Recarga la página.');
+      return;
+    }
+
     setLoading(true);
-    try {
-      // mandamos remember al back para que ajuste expiración si corresponde
-      const res = await AuthAPI.login({ user, pass, nonce, remember } as any);
-      if (!res.token) throw new Error(res.statusMsg || 'Token no recibido');
+    setError(null);
 
-      if (remember) {
-        localStorage.setItem('token', res.token);
+    try {
+      const response = await AuthAPI.login({ 
+        user: formData.username, 
+        pass: formData.password, 
+        nonce, 
+        remember: rememberMe,
+        token: '' // Campo requerido por la interfaz pero no usado en login inicial
+      });
+
+      if (!response.token) {
+        throw new Error(response.statusMsg || 'Token no recibido');
+      }
+
+      // Guardar token según la opción "recordarme"
+      if (rememberMe) {
+        localStorage.setItem('token', response.token);
         localStorage.setItem('remember', '1');
         sessionStorage.removeItem('token');
       } else {
-        sessionStorage.setItem('token', res.token);
+        sessionStorage.setItem('token', response.token);
         localStorage.setItem('remember', '0');
         localStorage.removeItem('token');
       }
 
-      nav('/');
+      // Redirigir al módulo orders
+      navigate('/orders');
     } catch (e: any) {
-      setErr(e?.message ?? 'Error de autenticación');
+      setError(e?.message ?? 'Error de autenticación');
     } finally {
       setLoading(false);
     }
   };
 
-  const renewNonce = async () => {
-    try {
-      const init = await AuthAPI.init();
-      setNonce(init.nonce);
-    } catch (e: any) {
-      setErr(e?.message ?? 'No se pudo renovar el nonce');
-    }
+  const handleDeveloperClick = () => {
+    window.open('https://multisoft.com.ar/home', '_blank');
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        bgcolor: (t) => (t.palette.mode === 'dark' ? 'background.default' : '#f5f7fb'),
-        display: 'grid',
-        placeItems: 'center',
-        p: 2
+    <div 
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{ 
+        background: `linear-gradient(135deg, ${theme.palette.primary.light}20 0%, ${theme.palette.primary.main}20 100%)`
       }}
     >
-      <Paper component="form" onSubmit={onSubmit} elevation={3} sx={{ p: 3, width: '100%', maxWidth: 420 }}>
-        <Stack spacing={2}>
-          <Typography variant="h5" fontWeight={600}>
-            Iniciar sesión
-          </Typography>
-
-          {err && <Alert severity="error">{err}</Alert>}
-
-          <TextField
-            label="Usuario"
-            value={user}
-            onChange={(e) => setUser(e.target.value)}
-            fullWidth
-            autoComplete="username"
-            required
-          />
-
-          <TextField
-            label="Contraseña"
-            type={showPass ? 'text' : 'password'}
-            value={pass}
-            onChange={(e) => setPass(e.target.value)}
-            fullWidth
-            autoComplete="current-password"
-            required
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    onClick={() => setShowPass((s) => !s)}
-                    edge="end"
-                  >
-                    {showPass ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
-          />
-
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-              />
-            }
-            label="Recordarme"
-          />
-
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ color: 'text.secondary' }}>
-            <Typography variant="caption">Nonce: {nonce ? 'listo' : 'cargando…'}</Typography>
-            <IconButton size="small" onClick={renewNonce} aria-label="Renovar nonce">
-              <Refresh fontSize="small" />
-            </IconButton>
-          </Stack>
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            disabled={!canSubmit}
-            sx={{ textTransform: 'none' }}
+      <div className="w-full max-w-md">
+        {/* Logo y título */}
+        <div className="text-center mb-8">
+          <div className="mb-4">
+            <div 
+              className="inline-flex items-center justify-center w-16 h-16 rounded-xl mb-4"
+              style={{ backgroundColor: theme.palette.primary.main }}
+            >
+              <span 
+                className="text-2xl font-bold"
+                style={{ color: theme.palette.primary.contrastText }}
+              >
+                MS
+              </span>
+            </div>
+          </div>
+          <h1 
+            className="text-2xl font-bold mb-2"
+            style={{ color: theme.palette.text.primary }}
           >
-            {loading ? 'Ingresando…' : 'Ingresar'}
-          </Button>
+            WMS
+          </h1>
+          <p 
+            className="text-base"
+            style={{ color: theme.palette.text.secondary }}
+          >
+            Warehouse Management System
+          </p>
+        </div>
 
-          {/* Extras opcionales
-          <Divider>o</Divider>
-          <Button variant="outlined">Entrar como invitado</Button>
-          */}
-        </Stack>
-      </Paper>
-    </Box>
+        {/* Formulario de login */}
+        <MTSCard variant="elevated" padding="large">
+          <form onSubmit={handleSubmit}>
+            <MTSCardContent>
+              <div className="space-y-6">
+                {/* Mensaje de error */}
+                {error && (
+                  <div 
+                    className="p-3 rounded-md text-sm"
+                    style={{ 
+                      backgroundColor: theme.palette.error.light,
+                      color: theme.palette.error.dark,
+                      border: `1px solid ${theme.palette.error.main}`
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
+
+                {/* Campo Usuario */}
+                <MTSInput
+                  label="Usuario"
+                  placeholder="tu_usuario"
+                  leftIcon={<MTSIcon name="user" size="small" />}
+                  value={formData.username}
+                  onChange={(e) => handleInputChange('username', e.target.value)}
+                  fullWidth
+                  disabled={loading}
+                />
+
+                {/* Campo Contraseña */}
+                <MTSInput
+                  label="Contraseña"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  leftIcon={<MTSIcon name="lock" size="small" />}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      style={{ cursor: 'pointer' }}
+                      disabled={loading}
+                    >
+                      <MTSIcon 
+                        name={showPassword ? 'eye-off' : 'eye'} 
+                        size="small" 
+                      />
+                    </button>
+                  }
+                  value={formData.password}
+                  onChange={(e) => handleInputChange('password', e.target.value)}
+                  fullWidth
+                  disabled={loading}
+                />
+
+                {/* Checkbox Recordarme */}
+                <MTSCheckbox
+                  label="Recordarme"
+                  checked={rememberMe}
+                  onChange={setRememberMe}
+                  disabled={loading}
+                />
+
+                {/* Botón de ingreso */}
+                <MTSButton
+                  type="submit"
+                  variant="primary"
+                  fullWidth
+                  size="large"
+                  loading={loading}
+                  disabled={loading || !nonce}
+                >
+                  {loading ? 'Ingresando...' : 'Ingresar'}
+                </MTSButton>
+              </div>
+            </MTSCardContent>
+          </form>
+        </MTSCard>
+
+        {/* Footer */}
+        <div className="text-center mt-6">
+          <p 
+            className="text-sm"
+            style={{ color: theme.palette.text.secondary }}
+          >
+            © 2025 MultiSoft
+          </p>
+          <button
+            onClick={handleDeveloperClick}
+            className="text-sm mt-1 hover:underline transition-all duration-200"
+            style={{ 
+              color: theme.palette.primary.main,
+              cursor: 'pointer'
+            }}
+          >
+            Desarrollado por MultiSoft
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
-import { http } from './http';
+import { http } from '@/lib/http';
+import { SosRounded } from '@mui/icons-material';
 
 export type AuthInitResponse = {
   status: 'OK' | string;
@@ -22,13 +23,18 @@ export type LogoutResponse = {
 };
 
 export const AuthAPI = {
-  init() {    
+  init() {
     return http.post<AuthInitResponse>('/auth/init');
   },
   login(payload: LoginPayload) {
     return http.post<LoginResponse>('/auth/login', payload, {
       headers: { 'X-Login-Nonce': payload.nonce },
     });
+  },
+  validateLogin() {
+    // En caso de que no este logueado y tenga las credenciales en el localStorage como son
+    // user y token, que el back haga el login automaticamente y valide correctamente
+    return http.post<LoginResponse>('/auth/validate');
   },
   logout(payload: LogoutPayload) {
     return http.post<LogoutResponse>('/auth/logout', payload);

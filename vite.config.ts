@@ -15,11 +15,11 @@ export default defineConfig({
   server: {
     proxy: {
       '/auth': {
-        target: 'http://192.168.1.6:88',
+        target: 'http://localhost:88',
         changeOrigin: true
       },
       '/getData': {
-        target: 'http://192.168.1.6:88',
+        target: 'http://localhost:88',
         changeOrigin: true
       }
     }
