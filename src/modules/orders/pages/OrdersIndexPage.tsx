@@ -1,54 +1,40 @@
 import React from 'react';
-import { useTheme } from '@/theme/ThemeContext';
-import { MTSCard, MTSCardHeader, MTSCardContent, AppLayout } from '@/components';
+import { AppLayout } from '@/components';
 
 export default function OrdersIndexPage() {
-  const { theme } = useTheme();
-
   return (
     <AppLayout
       title="Órdenes"
-      subtitle="Gestión de órdenes y pedidos"
+      subtitle="Gestiona órdenes de trabajo, pedidos y solicitudes"
       showBackButton
     >
-      <MTSCard variant="elevated" padding="large">
-        <MTSCardHeader>
-          <h1 
-            className="text-3xl font-bold mb-2"
-            style={{ color: theme.palette.text.primary }}
-          >
+      <div className="space-y-6">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <h3 className="text-lg font-semibold text-blue-800 mb-2">
             Módulo de Órdenes
-          </h1>
-          <p 
-            className="text-lg"
-            style={{ color: theme.palette.text.secondary }}
-          >
-            Bienvenido al sistema WMS - Gestión de Órdenes
+          </h3>
+          <p className="text-blue-700">
+            Aquí podrás gestionar todas las órdenes de trabajo, pedidos y solicitudes del sistema.
           </p>
-        </MTSCardHeader>
-        <MTSCardContent>
-          <div className="text-center py-8">
-            <h2 
-              className="text-2xl font-semibold mb-4"
-              style={{ color: theme.palette.primary.main }}
-            >
-              ✅ Redirección Exitosa
-            </h2>
-            <p 
-              className="text-lg"
-              style={{ color: theme.palette.text.primary }}
-            >
-              Has sido autenticado correctamente y redirigido al módulo de órdenes.
-            </p>
-            <p 
-              className="text-base mt-2"
-              style={{ color: theme.palette.text.secondary }}
-            >
-              Aquí se mostrará el contenido del módulo de gestión de órdenes.
-            </p>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 className="font-semibold mb-2">Órdenes Pendientes</h4>
+            <p className="text-2xl font-bold text-orange-600">5</p>
           </div>
-        </MTSCardContent>
-      </MTSCard>
+          
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 className="font-semibold mb-2">En Proceso</h4>
+            <p className="text-2xl font-bold text-blue-600">12</p>
+          </div>
+          
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 className="font-semibold mb-2">Completadas</h4>
+            <p className="text-2xl font-bold text-green-600">28</p>
+          </div>
+        </div>
+      </div>
     </AppLayout>
   );
 }

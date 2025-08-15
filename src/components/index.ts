@@ -10,3 +10,4 @@ export { ThemeSelector } from './ui/ThemeSelector';
 
 // Layout Components
 export { default as AppLayout } from './layout/AppLayout';
+export { default as Navbar } from './layout/Navbar';

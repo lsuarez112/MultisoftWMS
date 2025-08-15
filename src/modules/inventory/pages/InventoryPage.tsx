@@ -1,219 +1,57 @@
 import React from 'react';
-import {
-  MTSCard,
-  MTSCardHeader,
-  MTSCardContent,
-  MTSButton,
-  MTSBadge,
-  MTSIcon,
-  AppLayout
-} from '@/components';
-import { useTheme } from '@/theme/ThemeContext';
+import { AppLayout } from '@/components';
 
 export default function InventoryPage() {
-  const { theme } = useTheme();
-
-  const inventoryStats = [
-    {
-      title: 'Total de Productos',
-      value: '1,234',
-      icon: 'package',
-      color: theme.palette.primary.main
-    },
-    {
-      title: 'Stock Bajo',
-      value: '3',
-      icon: 'alert-triangle',
-      color: theme.palette.warning.main
-    },
-    {
-      title: 'Sin Stock',
-      value: '0',
-      icon: 'x-circle',
-      color: theme.palette.error.main
-    },
-    {
-      title: 'Ubicaciones',
-      value: '45',
-      icon: 'map-pin',
-      color: theme.palette.info.main
-    }
-  ];
-
   return (
     <AppLayout
       title="Inventario"
-      subtitle="Gestión de productos y stock"
+      subtitle="Control de stock, productos y ubicaciones"
       showBackButton
     >
       <div className="space-y-6">
-        {/* Estadísticas */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {inventoryStats.map((stat, index) => (
-            <MTSCard key={index} variant="elevated" padding="medium">
-              <MTSCardContent>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p
-                      className="text-sm font-medium"
-                      style={{ color: theme.palette.text.secondary }}
-                    >
-                      {stat.title}
-                    </p>
-                    <p
-                      className="text-2xl font-bold mt-1"
-                      style={{ color: theme.palette.text.primary }}
-                    >
-                      {stat.value}
-                    </p>
-                  </div>
-                  <div
-                    className="w-12 h-12 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: `${stat.color}20` }}
-                  >
-                    <MTSIcon
-                      name={stat.icon}
-                      size="medium"
-                      style={{ color: stat.color }}
-                    />
-                  </div>
-                </div>
-              </MTSCardContent>
-            </MTSCard>
-          ))}
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+          <h3 className="text-lg font-semibold text-green-800 mb-2">
+            Módulo de Inventario
+          </h3>
+          <p className="text-green-700">
+            Gestiona el control de stock, productos y ubicaciones del almacén.
+          </p>
         </div>
-
-        {/* Acciones rápidas */}
-        <MTSCard variant="elevated" padding="large">
-          <MTSCardHeader>
-            <h2 className="text-lg font-semibold">Acciones Rápidas</h2>
-          </MTSCardHeader>
-          <MTSCardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <MTSButton
-                variant="outline"
-                fullWidth
-                leftIcon={<MTSIcon name="plus" size="small" />}
-              >
-                Agregar Producto
-              </MTSButton>
-              <MTSButton
-                variant="outline"
-                fullWidth
-                leftIcon={<MTSIcon name="search" size="small" />}
-              >
-                Buscar Producto
-              </MTSButton>
-              <MTSButton
-                variant="outline"
-                fullWidth
-                leftIcon={<MTSIcon name="bar-chart" size="small" />}
-              >
-                Reporte de Stock
-              </MTSButton>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 className="font-semibold mb-2">Total Productos</h4>
+            <p className="text-2xl font-bold text-blue-600">1,234</p>
+          </div>
+          
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 className="font-semibold mb-2">Ubicaciones</h4>
+            <p className="text-2xl font-bold text-purple-600">45</p>
+          </div>
+          
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 className="font-semibold mb-2">Stock Bajo</h4>
+            <p className="text-2xl font-bold text-red-600">3</p>
+          </div>
+        </div>
+        
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <h4 className="font-semibold mb-4">Productos con Stock Bajo</h4>
+          <div className="space-y-2">
+            <div className="flex justify-between items-center p-2 bg-red-50 rounded">
+              <span>Laptop HP ProBook</span>
+              <span className="text-red-600 font-semibold">2 unidades</span>
             </div>
-          </MTSCardContent>
-        </MTSCard>
-
-        {/* Productos con stock bajo */}
-        <MTSCard variant="elevated" padding="large">
-          <MTSCardHeader>
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Productos con Stock Bajo</h2>
-              <MTSBadge content="3" variant="warning" />
+            <div className="flex justify-between items-center p-2 bg-red-50 rounded">
+              <span>Mouse Inalámbrico</span>
+              <span className="text-red-600 font-semibold">1 unidad</span>
             </div>
-          </MTSCardHeader>
-          <MTSCardContent>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex items-center space-x-4">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: theme.palette.warning.light }}
-                  >
-                    <MTSIcon
-                      name="package"
-                      size="small"
-                      style={{ color: theme.palette.warning.main }}
-                    />
-                  </div>
-                  <div>
-                    <p className="font-medium">Laptop HP Pavilion</p>
-                    <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                      SKU: LAP-001
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold" style={{ color: theme.palette.warning.main }}>
-                    Stock: 2
-                  </p>
-                  <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Mínimo: 5
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex items-center space-x-4">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: theme.palette.warning.light }}
-                  >
-                    <MTSIcon
-                      name="package"
-                      size="small"
-                      style={{ color: theme.palette.warning.main }}
-                    />
-                  </div>
-                  <div>
-                    <p className="font-medium">Mouse Inalámbrico Logitech</p>
-                    <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                      SKU: MOU-002
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold" style={{ color: theme.palette.warning.main }}>
-                    Stock: 1
-                  </p>
-                  <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Mínimo: 10
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex items-center space-x-4">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: theme.palette.warning.light }}
-                  >
-                    <MTSIcon
-                      name="package"
-                      size="small"
-                      style={{ color: theme.palette.warning.main }}
-                    />
-                  </div>
-                  <div>
-                    <p className="font-medium">Teclado Mecánico RGB</p>
-                    <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                      SKU: TEC-003
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold" style={{ color: theme.palette.warning.main }}>
-                    Stock: 3
-                  </p>
-                  <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Mínimo: 8
-                  </p>
-                </div>
-              </div>
+            <div className="flex justify-between items-center p-2 bg-red-50 rounded">
+              <span>Teclado Mecánico</span>
+              <span className="text-red-600 font-semibold">0 unidades</span>
             </div>
-          </MTSCardContent>
-        </MTSCard>
+          </div>
+        </div>
       </div>
     </AppLayout>
   );
