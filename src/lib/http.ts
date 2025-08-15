@@ -7,5 +7,13 @@ export const http = new HttpClient({
   throttleMs: 1000,
   loginRedirectUrl: '/login',
   defaultCredentials: 'include',
-  getAuthToken: () => localStorage.getItem('token'),
+  getAuthToken: () => {
+    // Intentar obtener token de localStorage primero (remember me)
+    let token = localStorage.getItem('auth_token');
+    if (!token) {
+      // Si no hay en localStorage, intentar sessionStorage
+      token = sessionStorage.getItem('auth_token');
+    }
+    return token;
+  },
 });

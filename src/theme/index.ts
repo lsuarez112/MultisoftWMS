@@ -1,5 +1,5 @@
 // Importar desde los archivos individuales
-import { defaultPalette, greenPalette, purplePalette } from './palette';
+import { defaultPalette, greenPalette, purplePalette, multisoftPalette } from './palette';
 import { defaultTypography } from './typography';
 import { defaultComponentConfig } from './components';
 
@@ -32,6 +32,13 @@ export const greenTheme: Theme = {
 // Tema púrpura
 export const purpleTheme: Theme = {
   palette: purplePalette,
+  typography: defaultTypography,
+  components: defaultComponentConfig,
+};
+
+// Tema MultiSoft
+export const multisoftTheme: Theme = {
+  palette: multisoftPalette,
   typography: defaultTypography,
   components: defaultComponentConfig,
 };

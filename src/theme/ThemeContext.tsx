@@ -17,7 +17,7 @@ interface ThemeProviderProps {
   initialTheme?: Theme;
 }
 
-export function ThemeProvider({ children, initialTheme = defaultTheme }: ThemeProviderProps) {
+export function ThemeProvider({ children, initialTheme = multisoftTheme }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
 
   const setThemeByName = (themeName: 'default' | 'green' | 'purple' | 'multisoft') => {

@@ -1,62 +1,50 @@
 import React from 'react';
-import { useTheme } from '@/theme/ThemeContext';
 import { MTSButton } from './MTSButton';
+import { useTheme } from '@/theme/ThemeContext';
 
-export interface ThemeSelectorProps {
-  className?: string;
-  showLabels?: boolean;
-}
-
-export function ThemeSelector({ className = '', showLabels = true }: ThemeSelectorProps) {
+export function ThemeSelector() {
   const { theme, setThemeByName } = useTheme();
 
   const themes = [
+    { name: 'multisoft', label: 'MultiSoft', color: '#1e40af' },
     { name: 'default', label: 'Azul', color: '#1976d2' },
     { name: 'green', label: 'Verde', color: '#2e7d32' },
     { name: 'purple', label: 'Púrpura', color: '#7b1fa2' },
-    { name: 'multisoft', label: 'MultiSoft', color: '#1e3a8a' },
   ] as const;
 
+  const getCurrentThemeName = () => {
+    if (theme.palette.primary.main === '#1e40af') return 'multisoft';
+    if (theme.palette.primary.main === '#1976d2') return 'default';
+    if (theme.palette.primary.main === '#2e7d32') return 'green';
+    if (theme.palette.primary.main === '#7b1fa2') return 'purple';
+    return 'multisoft';
+  };
+
+  const currentTheme = getCurrentThemeName();
+
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      {showLabels && (
-        <span 
-          className="text-sm font-medium"
-          style={{ color: theme.palette.text.primary }}
-        >
-          Tema:
-        </span>
-      )}
-      <div className="flex gap-1">
-        {themes.map((themeOption) => {
-          const isActive = theme.palette.primary.main === themeOption.color;
-          return (
-            <button
-              key={themeOption.name}
-              onClick={() => setThemeByName(themeOption.name)}
-              className="w-8 h-8 rounded-full border-2 transition-all duration-200"
-              style={{
-                backgroundColor: themeOption.color,
-                borderColor: isActive ? theme.palette.grey[800] : theme.palette.grey[300],
-                transform: isActive ? 'scale(1.1)' : 'scale(1)',
-                cursor: 'pointer',
-              }}
-              title={themeOption.label}
-              aria-label={`Cambiar a tema ${themeOption.label}`}
-              onMouseEnter={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.borderColor = theme.palette.grey[500];
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.borderColor = theme.palette.grey[300];
-                }
-              }}
+    <div className="space-y-3">
+      <label className="text-sm font-medium">Seleccionar Tema</label>
+      <div className="flex flex-wrap gap-2">
+        {themes.map((themeOption) => (
+          <MTSButton
+            key={themeOption.name}
+            variant={currentTheme === themeOption.name ? 'primary' : 'outline'}
+            size="small"
+            onClick={() => setThemeByName(themeOption.name)}
+            className="flex items-center space-x-2"
+          >
+            <div
+              className="w-4 h-4 rounded-full border-2 border-white"
+              style={{ backgroundColor: themeOption.color }}
             />
-          );
-        })}
+            <span>{themeOption.label}</span>
+          </MTSButton>
+        ))}
       </div>
+      <p className="text-xs text-gray-500">
+        Cambia el tema para ver cómo se adaptan los componentes
+      </p>
     </div>
   );
 }
