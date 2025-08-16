@@ -32,8 +32,8 @@ export function useAuth() {
     setAuthState(authService.getAuth());
   };
 
-  const logout = () => {
-    authService.clearAuth();
+  const logout = async () => {
+    await authService.clearAuth();
     setAuthState(authService.getAuth());
   };
 

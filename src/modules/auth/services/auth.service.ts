@@ -1,3 +1,5 @@
+import { AuthAPI } from '../api/auth.api';
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -87,7 +89,20 @@ class AuthService {
     return this.authState.isAuthenticated;
   }
 
-  public clearAuth(): void {
+  public async clearAuth(): Promise<void> {
+    // Intentar hacer logout en el servidor si hay token y usuario
+    if (this.authState.token && this.authState.user) {
+      try {
+        await AuthAPI.logout({
+          user: this.authState.user.name,
+          token: this.authState.token
+        });
+      } catch (error) {
+        console.error('Error during logout:', error);
+        // Continuar con la limpieza local incluso si falla el logout del servidor
+      }
+    }
+
     this.authState = {
       token: null,
       user: null,

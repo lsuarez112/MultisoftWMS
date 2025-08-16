@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Drawer } from '@mui/material';
-import { MTSIcon } from '@/components';
+import { MTSIcon, useNotification } from '@/components';
 import { useAuth } from '@/modules/auth/hooks/useAuth';
 import { useTheme } from '@/theme/ThemeContext';
 
@@ -10,11 +10,17 @@ export default function Navbar() {
   const location = useLocation();
   const { logout } = useAuth();
   const { theme } = useTheme();
+  const { showNotification, NotificationComponent } = useNotification();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    await logout();
+    showNotification('¡Sesión cerrada exitosamente!', 'success');
+    
+    // Esperar 1.5 segundos antes de redirigir para que se vea la notificación
+    setTimeout(() => {
+      navigate('/login');
+    }, 1500);
   };
 
   const isActive = (path: string) => {
@@ -184,6 +190,9 @@ export default function Navbar() {
       >
         <DrawerList />
       </Drawer>
+      
+      {/* Componente de notificación */}
+      <NotificationComponent />
     </>
   );
 }

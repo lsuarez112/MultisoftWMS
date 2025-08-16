@@ -10,7 +10,8 @@ import {
   MTSBadge,
   ThemeSelector,
   MTSCheckbox,
-  MTSIcon
+  MTSIcon,
+  useNotification
 } from '@/components';
 import { useTheme } from '@/theme/ThemeContext';
 import { AuthAPI, type LoginPayload } from '../api/auth.api';
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { theme, setThemeByName } = useTheme();
   const { login } = useAuth();
+  const { showNotification, NotificationComponent } = useNotification();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -86,8 +88,13 @@ export default function LoginPage() {
               login(loginResponse.token, loginResponse.user, rememberMe);
             }
 
-            // Redirigir al dashboard
-            navigate('/');
+            // Mostrar notificación de éxito
+            showNotification('¡Inicio de sesión exitoso!', 'success');
+
+            // Esperar 1.5 segundos antes de redirigir para que se vea la notificación
+            setTimeout(() => {
+              navigate('/');
+            }, 1500);
           } else {
             // Error en el login
             setErrors({
@@ -240,6 +247,9 @@ export default function LoginPage() {
           </a>
         </div>
       </div>
+      
+      {/* Componente de notificación */}
+      <NotificationComponent />
     </div>
   );
 }
