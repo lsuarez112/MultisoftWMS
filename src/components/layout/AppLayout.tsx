@@ -1,26 +1,24 @@
 import React from 'react';
-import { Navbar } from '@/components';
+import { Navbar, Footer } from '@/components';
 
 interface AppLayoutProps {
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
-  showBackButton?: boolean;
 }
 
 export default function AppLayout({ 
   children, 
   title, 
-  subtitle, 
-  showBackButton = false 
+  subtitle
 }: AppLayoutProps) {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navbar */}
-      <Navbar showBackButton={showBackButton} />
+      <Navbar />
       
       {/* Contenido principal */}
-      <main className="flex-1 p-6">
+      <main className="flex-1 p-6 min-h-[calc(100vh-200px)]">
         <div className="max-w-7xl mx-auto">
           {/* Título y subtítulo */}
           {(title || subtitle) && (
@@ -41,6 +39,9 @@ export default function AppLayout({
           {children}
         </div>
       </main>
+      
+      {/* Footer */}
+      <Footer />
     </div>
   );
 }

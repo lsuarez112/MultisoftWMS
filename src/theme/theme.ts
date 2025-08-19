@@ -223,7 +223,7 @@ export const purplePalette: ColorPalette = {
 // Tema personalizado para MultiSoft
 export const multisoftPalette: ColorPalette = {
   primary: {
-    main: '#1e3a8a', // Azul marino profundo del logo
+    main: '#0B2856', // Azul marino profundo del logo
     light: '#3b5bb8',
     dark: '#1e40af',
     contrastText: '#ffffff',

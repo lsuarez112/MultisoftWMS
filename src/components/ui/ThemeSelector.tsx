@@ -6,14 +6,14 @@ export function ThemeSelector() {
   const { theme, setThemeByName } = useTheme();
 
   const themes = [
-    { name: 'multisoft', label: 'MultiSoft', color: '#1e40af' },
+    { name: 'multisoft', label: 'MultiSoft', color: '#0B2856' },
     { name: 'default', label: 'Azul', color: '#1976d2' },
     { name: 'green', label: 'Verde', color: '#2e7d32' },
     { name: 'purple', label: 'Púrpura', color: '#7b1fa2' },
   ] as const;
 
   const getCurrentThemeName = () => {
-    if (theme.palette.primary.main === '#1e40af') return 'multisoft';
+    if (theme.palette.primary.main === '#0B2856') return 'multisoft';
     if (theme.palette.primary.main === '#1976d2') return 'default';
     if (theme.palette.primary.main === '#2e7d32') return 'green';
     if (theme.palette.primary.main === '#7b1fa2') return 'purple';

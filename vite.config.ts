@@ -7,21 +7,26 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
-  },
+  resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   server: {
+    host: true,
+    port: 5173,
     proxy: {
       '/auth': {
-        target: 'http://localhost:88',
-        changeOrigin: true
+        target: 'http://192.168.1.10:88',
+        changeOrigin: true,
+        xfwd: true,
       },
       '/getData': {
-        target: 'http://localhost:88',
-        changeOrigin: true
+        target: 'http://192.168.1.10:88',
+        changeOrigin: true,
+        xfwd: true,
+      },
+      '/config': {
+        target: 'http://192.168.1.10:88',
+        changeOrigin: true,
+        xfwd: true,
       }
     }
   }
-});
+})

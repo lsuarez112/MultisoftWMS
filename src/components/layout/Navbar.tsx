@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Drawer } from '@mui/material';
 import { MTSIcon, useNotification } from '@/components';
@@ -12,6 +12,22 @@ export default function Navbar() {
   const { theme } = useTheme();
   const { showNotification, NotificationComponent } = useNotification();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  // Efecto para detectar scroll
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollTop = window.scrollY;
+      const newIsScrolled = scrollTop > 5;
+      setIsScrolled(newIsScrolled);
+    };
+
+    // Verificar estado inicial
+    handleScroll();
+    
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -82,7 +98,7 @@ export default function Navbar() {
                   navigate(item.path);
                   setIsDrawerOpen(false);
                 }}
-                className={`w-full flex items-center px-3 py-2 text-left rounded-lg transition-colors duration-200 ${
+                className={`w-full flex items-center px-3 py-2 text-left rounded-lg transition-all duration-200 hover:scale-105 ${
                   isActive(item.path)
                     ? 'bg-blue-50 text-blue-700'
                     : 'text-gray-700 hover:bg-gray-100'
@@ -108,7 +124,7 @@ export default function Navbar() {
                   item.action();
                   setIsDrawerOpen(false);
                 }}
-                className="w-full flex items-center px-3 py-2 text-left text-gray-700 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+                className="w-full flex items-center px-3 py-2 text-left text-gray-700 hover:bg-gray-100 rounded-lg transition-all duration-200 hover:scale-105"
               >
                 <MTSIcon name={item.icon as any} size="small" className="mr-3" />
                 {item.name}
@@ -123,16 +139,26 @@ export default function Navbar() {
   return (
     <>
       {/* Navbar Desktop */}
-      <nav className="bg-white shadow">
-        <div className="container flex items-center justify-between p-6 mx-auto">
+      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-in-out ${
+        isScrolled 
+          ? 'bg-white/95 backdrop-blur-md shadow-xl' 
+          : 'bg-white shadow-md'
+      }`}>
+        <div className={`container flex items-center justify-between mx-auto transition-all duration-500 ease-in-out ${
+          isScrolled ? 'py-3 px-6' : 'py-6 px-6'
+        }`}>
           {/* Logo - Redirige al index */}
           <div 
-            className="flex items-center cursor-pointer"
+            className="flex items-center cursor-pointer transition-all duration-300 hover:scale-105"
             onClick={() => navigate('/')}
             style={{ color: theme.palette.primary.main }}
           >
             <MTSIcon name="settings" size="large" />
-            <span className="ml-2 text-xl font-bold">MultiSoft WMS</span>
+            <span className={`ml-2 font-bold transition-all duration-500 ease-in-out ${
+              isScrolled ? 'text-lg' : 'text-xl'
+            }`}>
+              MultiSoft WMS
+            </span>
           </div>
 
           {/* Menú central - Solo visible en desktop */}
@@ -141,7 +167,7 @@ export default function Navbar() {
               <button
                 key={item.path}
                 onClick={() => navigate(item.path)}
-                className={`capitalize transition-colors duration-300 transform border-b-2 cursor-pointer ${
+                className={`capitalize transition-all duration-300 transform border-b-2 cursor-pointer hover:scale-105 ${
                   isActive(item.path)
                     ? 'text-gray-800 border-blue-500'
                     : 'text-gray-600 border-transparent hover:text-gray-800 hover:border-blue-500'
@@ -158,7 +184,7 @@ export default function Navbar() {
               <button
                 key={item.name}
                 onClick={item.action}
-                className="p-2 text-gray-600 hover:text-gray-800 transition-colors duration-300"
+                className="p-2 text-gray-600 hover:text-gray-800 transition-all duration-300 hover:scale-110 hover:rotate-3"
                 title={item.name}
               >
                 <MTSIcon name={item.icon as any} size="medium" />
@@ -168,7 +194,7 @@ export default function Navbar() {
 
           {/* Botón hamburguesa - Solo visible en móvil */}
           <button
-            className="md:hidden p-2 text-gray-600 hover:text-gray-800 transition-colors duration-300"
+            className="md:hidden p-2 text-gray-600 hover:text-gray-800 transition-all duration-300 hover:scale-110 hover:rotate-90"
             onClick={toggleDrawer(true)}
           >
             <MTSIcon name="menu" size="medium" />
@@ -190,6 +216,9 @@ export default function Navbar() {
       >
         <DrawerList />
       </Drawer>
+      
+      {/* Spacer para compensar el navbar fijo */}
+      <div className={`transition-all duration-500 ease-in-out ${isScrolled ? 'h-16' : 'h-20'}`}></div>
       
       {/* Componente de notificación */}
       <NotificationComponent />

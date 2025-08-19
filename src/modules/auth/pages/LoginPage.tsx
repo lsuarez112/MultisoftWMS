@@ -81,7 +81,7 @@ export default function LoginPage() {
 
           const loginResponse = await AuthAPI.login(loginPayload);
 
-          if (loginResponse.status === 'OK' || loginResponse.status === 'SUCCESS') {
+          if (loginResponse.status === 'OK') {
             // Login exitoso
             if (loginResponse.token && loginResponse.user) {
               // Usar el hook de autenticación para guardar los datos

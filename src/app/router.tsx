@@ -9,14 +9,9 @@ import InventoryPage from '@/modules/inventory/pages/InventoryPage';
 import ReportsPage from '@/modules/reports/pages/ReportsPage';
 import SettingsPage from '@/modules/settings/pages/SettingsPage';
 import ComponentsDemoPage from '@/modules/components-demo/pages/ComponentsDemoPage';
+import PickingPage from '@/modules/picking/pages/PickingPage';
 
 // Páginas temporales para los nuevos módulos
-const PickingPage = () => (
-  <div className="p-6">
-    <h1 className="text-2xl font-bold mb-4">Módulo de Picking</h1>
-    <p>Contenido del módulo de picking en desarrollo...</p>
-  </div>
-);
 
 const PackingPage = () => (
   <div className="p-6">
