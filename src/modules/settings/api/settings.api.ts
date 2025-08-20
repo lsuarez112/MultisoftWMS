@@ -75,19 +75,36 @@ export interface TiposDocumentosResponse {
 
 // Interfaces para guardar configuración de picking
 export interface PickingConfigPayload {
+  moduleKey?: number;
   documentTypes: string[];
   prepareState: string;
   pickingState: string;
+  dateFrom?: string;
+  daysFromCurrent?: string;
+  dateTo?: string;
+  daysToCurrent?: string;
 }
 
 export interface PickingConfigResponse {
   status: 'OK' | 'SUCCESS' | 'ERROR' | string;
   statusMsg?: string;
   data?: {
+    moduleKey?: number;
     documentTypes?: string[];
     prepareState?: string;
     pickingState?: string;
+    dateFrom?: string;
+    daysFromCurrent?: string;
+    dateTo?: string;
+    daysToCurrent?: string;
   };
+  [k: string]: unknown;
+}
+
+export interface UsersResponse {
+  status: string;
+  statusMsg?: string;
+  data?: any;
   [k: string]: unknown;
 }
 
@@ -106,5 +123,9 @@ export const SettingsAPI = {
   
   savePickingConfig(payload: PickingConfigPayload) {
     return http.post<PickingConfigResponse>('/config/picking', payload);
+  },
+
+  getUsers() {
+    return http.get<UsersResponse>('/config/users');
   }
 };

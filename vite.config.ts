@@ -17,7 +17,7 @@ export default defineConfig({
         changeOrigin: true,
         xfwd: true,
       },
-      '/getData': {
+      '/picking': {
         target: 'http://192.168.1.10:88',
         changeOrigin: true,
         xfwd: true,
