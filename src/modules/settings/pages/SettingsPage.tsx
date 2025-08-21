@@ -30,7 +30,6 @@ import {
 } from '@mui/material';
 import type { Theme, SelectChangeEvent } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
-import FilterListIcon from '@mui/icons-material/FilterList';
 
 // Función para ocultar elementos visualmente pero mantenerlos accesibles
 const visuallyHidden = {
@@ -44,10 +43,10 @@ const visuallyHidden = {
   whiteSpace: 'nowrap',
   wordWrap: 'normal',
 } as const;
-import { AppLayout, MTSButton, MTSBadge } from '@/components';
+import { AppLayout, MTSButton, MTSBadge, MTSIcon } from '@/components';
 import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
-import type { TipoDocumento, EstadoDocumento, PickingConfigPayload } from '../api/settings.api';
+import type { TipoDocumento, EstadoDocumento, PickingConfigPayload, Deposito, User } from '../api/settings.api';
 
 // Constantes para el select múltiple
 const ITEM_HEIGHT = 48;
@@ -110,32 +109,12 @@ const createUserData = (
   };
 };
 
-const userRows = [
-  createUserData(1, 'USR001', 'García', 'María', 'Depósito Central', 'A-01-01'),
-  createUserData(2, 'USR002', 'López', 'Juan', 'Depósito Norte', 'B-02-03'),
-  createUserData(3, 'USR003', 'Martínez', 'Ana', 'Depósito Sur', 'C-01-05'),
-  createUserData(4, 'USR004', 'Rodríguez', 'Carlos', 'Depósito Este', 'A-03-02'),
-  createUserData(5, 'USR005', 'González', 'Laura', 'Depósito Oeste', 'B-01-04'),
-  createUserData(6, 'USR006', 'Pérez', 'Diego', 'Depósito Central', 'C-02-01'),
-  createUserData(7, 'USR007', 'Fernández', 'Sofía', 'Depósito Norte', 'A-02-03'),
-  createUserData(8, 'USR008', 'Gómez', 'Miguel', 'Depósito Sur', 'B-03-01'),
-];
+const userRows: UserData[] = [];
 
-// Opciones de depósitos
-const depositosOptions = [
-  'Depósito Central',
-  'Depósito Norte',
-  'Depósito Sur',
-  'Depósito Este',
-  'Depósito Oeste',
-];
+// Opciones de depósitos (se cargarán desde el API)
+const depositosOptions: string[] = [];
 
-// Opciones de ubicaciones
-const ubicacionesOptions = [
-  'A-01-01', 'A-01-02', 'A-01-03', 'A-02-01', 'A-02-02', 'A-02-03', 'A-03-01', 'A-03-02',
-  'B-01-01', 'B-01-02', 'B-01-03', 'B-01-04', 'B-02-01', 'B-02-02', 'B-02-03', 'B-03-01',
-  'C-01-01', 'C-01-02', 'C-01-03', 'C-01-04', 'C-01-05', 'C-02-01', 'C-02-02', 'C-03-01',
-];
+
 
 // Funciones de ordenamiento
 function descendingComparator<T>(a: T, b: T, orderBy: keyof T) {
@@ -174,7 +153,7 @@ const headCells: readonly HeadCell[] = [
   {
     id: 'userId',
     numeric: false,
-    disablePadding: true,
+    disablePadding: false,
     label: 'Id Usuario',
   },
   {
@@ -205,17 +184,14 @@ const headCells: readonly HeadCell[] = [
 
 // Props para el header de la tabla
 interface EnhancedTableHeadProps {
-  numSelected: number;
   onRequestSort: (event: React.MouseEvent<unknown>, property: keyof UserData) => void;
-  onSelectAllClick: (event: React.ChangeEvent<HTMLInputElement>) => void;
   order: Order;
   orderBy: string;
-  rowCount: number;
 }
 
 // Componente del header de la tabla
 function EnhancedTableHead(props: EnhancedTableHeadProps) {
-  const { onSelectAllClick, order, orderBy, numSelected, rowCount, onRequestSort } = props;
+  const { order, orderBy, onRequestSort } = props;
   const createSortHandler =
     (property: keyof UserData) => (event: React.MouseEvent<unknown>) => {
       onRequestSort(event, property);
@@ -224,17 +200,6 @@ function EnhancedTableHead(props: EnhancedTableHeadProps) {
   return (
     <TableHead>
       <TableRow>
-        <TableCell padding="checkbox">
-          <Checkbox
-            color="primary"
-            indeterminate={numSelected > 0 && numSelected < rowCount}
-            checked={rowCount > 0 && numSelected === rowCount}
-            onChange={onSelectAllClick}
-            inputProps={{
-              'aria-label': 'select all users',
-            }}
-          />
-        </TableCell>
         {headCells.map((headCell) => (
           <TableCell
             key={headCell.id}
@@ -263,57 +228,50 @@ function EnhancedTableHead(props: EnhancedTableHeadProps) {
 
 // Props para la toolbar de la tabla
 interface EnhancedTableToolbarProps {
-  numSelected: number;
+  searchTerm: string;
+  onSearchChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
 // Componente de la toolbar de la tabla
 function EnhancedTableToolbar(props: EnhancedTableToolbarProps) {
-  const { numSelected } = props;
+  const { searchTerm, onSearchChange } = props;
   return (
     <Toolbar
-      sx={[
-        {
-          pl: { sm: 2 },
-          pr: { xs: 1, sm: 1 },
-        },
-        numSelected > 0 && {
-          bgcolor: (theme) =>
-            alpha(theme.palette.primary.main, theme.palette.action.activatedOpacity),
-        },
-      ]}
+      sx={{
+        pl: { sm: 2 },
+        pr: { xs: 1, sm: 1 },
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      }}
     >
-      {numSelected > 0 ? (
-        <Typography
-          sx={{ flex: '1 1 100%' }}
-          color="inherit"
-          variant="subtitle1"
-          component="div"
-        >
-          {numSelected} seleccionados
-        </Typography>
-      ) : (
-        <Typography
-          sx={{ flex: '1 1 100%' }}
-          variant="h6"
-          id="tableTitle"
-          component="div"
-        >
-          Usuarios y Ubicaciones
-        </Typography>
-      )}
-      {numSelected > 0 ? (
-        <Tooltip title="Eliminar">
-          <IconButton>
-            <DeleteIcon />
-          </IconButton>
-        </Tooltip>
-      ) : (
-        <Tooltip title="Filtrar lista">
-          <IconButton>
-            <FilterListIcon />
-          </IconButton>
-        </Tooltip>
-      )}
+      <Typography
+        sx={{ flex: '1 1 100%' }}
+        variant="h6"
+        id="tableTitle"
+        component="div"
+      >
+        Preasignaciones de Depósitos y Ubicaciones
+      </Typography>
+             <TextField
+         placeholder="Buscar usuario..."
+         value={searchTerm}
+         onChange={onSearchChange}
+         size="small"
+         sx={{ minWidth: 250 }}
+         InputProps={{
+           startAdornment: (
+             <div style={{ display: 'flex', alignItems: 'center', marginRight: '8px' }}>
+               <MTSIcon 
+                 name="search" 
+                 size="small" 
+                 className="" 
+                 color="rgba(0, 0, 0, 0.6)" 
+               />
+             </div>
+           ),
+         }}
+       />
     </Toolbar>
   );
 }
@@ -355,6 +313,14 @@ export default function SettingsPage() {
   const [selectedTiposDocumentos, setSelectedTiposDocumentos] = useState<string[]>([]);
   const [loadingTiposDocumentos, setLoadingTiposDocumentos] = useState(false);
 
+  // Estados para depósitos
+  const [depositos, setDepositos] = useState<Deposito[]>([]);
+  const [loadingDepositos, setLoadingDepositos] = useState(false);
+
+  // Estados para usuarios
+  const [usuariosReales, setUsuariosReales] = useState<User[]>([]);
+  const [loadingUsuarios, setLoadingUsuarios] = useState(false);
+
   // Estados para estados de documentos
   const [estadosDocumentos, setEstadosDocumentos] = useState<EstadoDocumento[]>([]);
   const [selectedEstadoPreparar, setSelectedEstadoPreparar] = useState<string>('');
@@ -380,9 +346,22 @@ export default function SettingsPage() {
   const [orderBy, setOrderBy] = useState<keyof UserData>('userId');
   const [selected, setSelected] = useState<readonly number[]>([]);
   const [page, setPage] = useState(0);
-  const [dense, setDense] = useState(false);
+  const [dense, setDense] = useState(true);
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [userData, setUserData] = useState<UserData[]>(userRows);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+
+  // Función para convertir usuarios reales al formato de la tabla
+  const convertirUsuariosATabla = (usuarios: User[]): UserData[] => {
+    return usuarios.map((user) => ({
+      id: user.id,
+      userId: `usrNro-${user.id.toString().padStart(3, '0')}`,
+      apellido: user.lastName || '',
+      nombre: user.name || '',
+      deposito: user.deposit || '', // Este campo ahora contendrá el código del depósito
+      ubicacion: user.locations || ''
+    }));
+  };
 
   const handleChange = (event: React.SyntheticEvent, newValue: number) => {
     setValue(newValue);
@@ -400,6 +379,39 @@ export default function SettingsPage() {
       console.error('Error al cargar tipos de documentos:', error);
     } finally {
       setLoadingTiposDocumentos(false);
+    }
+  };
+
+  // Cargar depósitos
+  const cargarDepositos = async () => {
+    setLoadingDepositos(true);
+    try {
+      const response = await API.settings.getDepositos();
+      if (response.data && response.data.deposits) {
+        setDepositos(response.data.deposits);
+      }
+    } catch (error) {
+      console.error('Error al cargar depósitos:', error);
+    } finally {
+      setLoadingDepositos(false);
+    }
+  };
+
+  // Cargar usuarios
+  const cargarUsuarios = async () => {
+    setLoadingUsuarios(true);
+    try {
+      const response = await API.settings.getUsers();
+      if (response.data && response.data.users) {
+        setUsuariosReales(response.data.users);
+        // Convertir y actualizar los datos de la tabla
+        const usuariosConvertidos = convertirUsuariosATabla(response.data.users);
+        setUserData(usuariosConvertidos);
+      }
+    } catch (error) {
+      console.error('Error al cargar usuarios:', error);
+    } finally {
+      setLoadingUsuarios(false);
     }
   };
 
@@ -422,8 +434,6 @@ export default function SettingsPage() {
   const cargarConfiguracionPicking = async () => {
     try {
       const response = await API.settings.getPickingConfig();
-
-      console.log('response', response);
 
       if (response.data) {
         const config = response.data;
@@ -471,6 +481,8 @@ export default function SettingsPage() {
     cargarTiposDocumentos();
     cargarEstadosDocumentos();
     cargarConfiguracionPicking();
+    cargarDepositos();
+    cargarUsuarios();
   }, []);
 
   // Manejar cambio en el select múltiple
@@ -590,40 +602,103 @@ export default function SettingsPage() {
     }
   };
 
-  const testAuthMe = async () => {
+  // Estados para la sección de test
+  const [testEndpoint, setTestEndpoint] = useState<string>('');
+  const [testResult, setTestResult] = useState<any>(null);
+  const [testLoading, setTestLoading] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
+
+  // Función para hacer test de endpoints
+  const testEndpointCall = async () => {
+    if (!testEndpoint.trim()) {
+      showNotification('Por favor ingresa un endpoint para probar', 'warning');
+      return;
+    }
+
+    setTestLoading(true);
+    setTestResult(null);
+    setTestError(null);
+
     try {
-      const response = await API.auth.validateLogin();
-      console.log('GET /auth/me response:', response);
-    } catch (error) {
-      console.error('Error en GET /auth/me:', error);
+      let response;
+      const endpoint = testEndpoint.trim().toLowerCase();
+
+      // Mapeo de endpoints comunes para usar métodos específicos de la API
+      switch (endpoint) {
+        case 'auth/me':
+        case 'auth':
+          response = await API.auth.validateLogin();
+          break;
+        case 'config/tipos-documentos':
+        case 'tipos-documentos':
+        case 'tipos':
+          response = await API.settings.getTiposDocumentos();
+          break;
+        case 'config/users':
+        case 'users':
+        case 'usuarios':
+          response = await API.settings.getUsers();
+          break;
+        case 'picking/data':
+        case 'picking':
+          response = await API.picking.getPickingData();
+          break;
+        case 'config/estados-documentos':
+        case 'estados-documentos':
+        case 'estados':
+          response = await API.settings.getEstadosDocumentos();
+          break;
+        case 'config/picking':
+        case 'picking-config':
+          response = await API.settings.getPickingConfig();
+          break;
+        case 'config/depositos':
+        case 'depositos':
+          response = await API.settings.getDepositos();
+          break;
+        case 'config/user-destiny':
+        case 'user-destiny':
+          // Para este endpoint necesitaríamos datos de ejemplo, pero lo incluimos en la lista
+          showNotification('Este endpoint requiere datos específicos (user, destiny, deposit/location)', 'info');
+          return;
+        default:
+          // Para cualquier otro endpoint, hacer una llamada GET genérica
+          const cleanEndpoint = testEndpoint.trim().replace(/^\/+/, ''); // Remover barras iniciales
+          response = await fetch(cleanEndpoint, {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              // Incluir headers de autorización si es necesario
+              ...(localStorage.getItem('token') && {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+              })
+            }
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+          }
+          
+          response = await response.json();
+          break;
+      }
+
+      setTestResult(response);
+      showNotification(`Test exitoso para: ${testEndpoint.trim()}`, 'success');
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || error.message || 'Error desconocido';
+      setTestError(errorMessage);
+      showNotification(`Error en test: ${errorMessage}`, 'error');
+    } finally {
+      setTestLoading(false);
     }
   };
 
-  const testTiposDocumentos = async () => {
-    try {
-      const response = await API.settings.getTiposDocumentos();
-      console.log('GET /config/tipos-documentos response:', response);
-    } catch (error) {
-      console.error('Error en GET /config/tipos-documentos:', error);
-    }
-  };
-
-  const testPickingData = async () => {
-    try {
-      const response = await API.picking.getPickingData();
-      console.log('GET /picking/data response:', response);
-    } catch (error) {
-      console.error('Error en GET /picking/data:', error);
-    }
-  };
-
-  const testUsers = async () => {
-    try {
-      const response = await API.settings.getUsers();
-      console.log('GET /config/users response:', response);
-    } catch (error) {
-      console.error('Error en GET /config/users:', error);
-    }
+  // Función para limpiar resultados
+  const clearTestResults = () => {
+    setTestResult(null);
+    setTestError(null);
+    setTestEndpoint('');
   };
 
   // Funciones para manejar la tabla de usuarios
@@ -678,15 +753,57 @@ export default function SettingsPage() {
   };
 
   // Función para actualizar depósito de un usuario
-  const handleDepositoChange = (userId: number, newDeposito: string) => {
-    setUserData(prevData =>
-      prevData.map(user =>
-        user.id === userId ? { ...user, deposito: newDeposito } : user
-      )
-    );
+  const handleDepositoChange = async (userId: number, newDepositoCode: string) => {
+    try {
+      // Actualizar el estado local inmediatamente para UI responsiva
+      setUserData(prevData =>
+        prevData.map(user =>
+          user.id === userId ? { ...user, deposito: newDepositoCode } : user
+        )
+      );
+
+      // Hacer POST al API
+      const payload = {
+        user: userId,
+        destiny: 'deposit' as const,
+        deposit: newDepositoCode // Ahora enviamos el código del depósito
+      };
+
+      const response = await API.settings.updateUserDestiny(payload);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        showNotification(
+          response.statusMsg || 'Depósito actualizado exitosamente',
+          'success'
+        );
+      } else {
+        // Revertir el cambio si hay error
+        setUserData(prevData =>
+          prevData.map(user =>
+            user.id === userId ? { ...user, deposito: user.deposito } : user
+          )
+        );
+        showNotification(
+          response.statusMsg || 'Error al actualizar el depósito',
+          'error'
+        );
+      }
+    } catch (error) {
+      console.error('Error al actualizar depósito:', error);
+      // Revertir el cambio si hay error
+      setUserData(prevData =>
+        prevData.map(user =>
+          user.id === userId ? { ...user, deposito: user.deposito } : user
+        )
+      );
+      showNotification(
+        'Error de conexión al actualizar el depósito',
+        'error'
+      );
+    }
   };
 
-  // Función para actualizar ubicación de un usuario
+  // Función para actualizar ubicación de un usuario (solo actualiza el estado local)
   const handleUbicacionChange = (userId: number, newUbicacion: string) => {
     setUserData(prevData =>
       prevData.map(user =>
@@ -695,16 +812,80 @@ export default function SettingsPage() {
     );
   };
 
+  // Función para guardar ubicación cuando el usuario termina de escribir
+  const handleUbicacionBlur = async (userId: number, newUbicacion: string) => {
+    try {
+      // Hacer POST al API
+      const payload = {
+        user: userId,
+        destiny: 'location' as const,
+        location: newUbicacion
+      };
+
+      const response = await API.settings.updateUserDestiny(payload);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        showNotification(
+          response.statusMsg || 'Ubicación actualizada exitosamente',
+          'success'
+        );
+      } else {
+        // Revertir el cambio si hay error
+        setUserData(prevData =>
+          prevData.map(user =>
+            user.id === userId ? { ...user, ubicacion: user.ubicacion } : user
+          )
+        );
+        showNotification(
+          response.statusMsg || 'Error al actualizar la ubicación',
+          'error'
+        );
+      }
+    } catch (error) {
+      console.error('Error al actualizar ubicación:', error);
+      // Revertir el cambio si hay error
+      setUserData(prevData =>
+        prevData.map(user =>
+          user.id === userId ? { ...user, ubicacion: user.ubicacion } : user
+        )
+      );
+      showNotification(
+        'Error de conexión al actualizar la ubicación',
+        'error'
+      );
+    }
+  };
+
+  // Función para manejar la búsqueda
+  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(event.target.value);
+    setPage(0); // Resetear a la primera página cuando se busca
+  };
+
+  // Filtrar datos según el término de búsqueda
+  const filteredData = React.useMemo(() => {
+    if (!searchTerm) return userData;
+    
+    const searchLower = searchTerm.toLowerCase();
+    return userData.filter(user => 
+      user.userId.toLowerCase().includes(searchLower) ||
+      user.apellido.toLowerCase().includes(searchLower) ||
+      user.nombre.toLowerCase().includes(searchLower) ||
+      user.deposito.toLowerCase().includes(searchLower) ||
+      user.ubicacion.toLowerCase().includes(searchLower)
+    );
+  }, [userData, searchTerm]);
+
   // Evitar salto de layout cuando se llega a la última página con filas vacías
   const emptyRows =
-    page > 0 ? Math.max(0, (1 + page) * rowsPerPage - userData.length) : 0;
+    page > 0 ? Math.max(0, (1 + page) * rowsPerPage - filteredData.length) : 0;
 
   const visibleRows = React.useMemo(
     () =>
-      [...userData]
+      [...filteredData]
         .sort(getComparator(order, orderBy))
         .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-    [order, orderBy, page, rowsPerPage, userData],
+    [order, orderBy, page, rowsPerPage, filteredData],
   );
 
   return (
@@ -739,7 +920,10 @@ export default function SettingsPage() {
             <div className="space-y-6">
               <Box sx={{ width: '100%' }}>
                 <Paper sx={{ width: '100%', mb: 2 }}>
-                  <EnhancedTableToolbar numSelected={selected.length} />
+                                     <EnhancedTableToolbar 
+                     searchTerm={searchTerm}
+                     onSearchChange={handleSearchChange}
+                   />
                   <TableContainer>
                     <Table
                       sx={{ minWidth: 750 }}
@@ -747,126 +931,109 @@ export default function SettingsPage() {
                       size={dense ? 'small' : 'medium'}
                     >
                       <EnhancedTableHead
-                        numSelected={selected.length}
                         order={order}
                         orderBy={orderBy}
-                        onSelectAllClick={handleSelectAllClick}
                         onRequestSort={handleRequestSort}
-                        rowCount={userData.length}
                       />
-                      <TableBody>
-                        {visibleRows.map((row, index) => {
-                          const isItemSelected = selected.includes(row.id);
-                          const labelId = `enhanced-table-checkbox-${index}`;
+                                             <TableBody>
+                         {loadingUsuarios ? (
+                           <TableRow>
+                             <TableCell colSpan={5} align="center">
+                               <div className="flex items-center justify-center py-4">
+                                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                                 <span className="ml-2 text-gray-600">Cargando usuarios...</span>
+                               </div>
+                             </TableCell>
+                           </TableRow>
+                         ) : (
+                           visibleRows.map((row, index) => {
+                             const labelId = `enhanced-table-row-${index}`;
 
-                          return (
+                             return (
                             <TableRow
                               hover
-                              onClick={(event) => handleClick(event, row.id)}
-                              role="checkbox"
-                              aria-checked={isItemSelected}
-                              tabIndex={-1}
                               key={row.id}
-                              selected={isItemSelected}
                               sx={{ cursor: 'pointer' }}
                             >
-                              <TableCell padding="checkbox">
-                                <Checkbox
-                                  color="primary"
-                                  checked={isItemSelected}
-                                  inputProps={{
-                                    'aria-labelledby': labelId,
-                                  }}
-                                />
-                              </TableCell>
                               <TableCell
                                 component="th"
                                 id={labelId}
                                 scope="row"
-                                padding="none"
+                                padding="normal"
                               >
                                 {row.userId}
                               </TableCell>
                               <TableCell>{row.apellido}</TableCell>
                               <TableCell>{row.nombre}</TableCell>
-                              <TableCell>
-                                <Select
-                                  value={row.deposito}
-                                  onChange={(e) => handleDepositoChange(row.id, e.target.value)}
-                                  size="small"
-                                  onClick={(e) => e.stopPropagation()}
-                                  sx={{ minWidth: 150 }}
-                                >
-                                  {depositosOptions.map((deposito) => (
-                                    <MenuItem key={deposito} value={deposito}>
-                                      {deposito}
-                                    </MenuItem>
-                                  ))}
-                                </Select>
-                              </TableCell>
-                              <TableCell>
-                                <TextField
-                                  value={row.ubicacion}
-                                  onChange={(e) => handleUbicacionChange(row.id, e.target.value)}
-                                  size="small"
-                                  onClick={(e) => e.stopPropagation()}
-                                  sx={{ minWidth: 120 }}
-                                  inputProps={{
-                                    list: 'ubicaciones-list'
-                                  }}
-                                />
-                                <datalist id="ubicaciones-list">
-                                  {ubicacionesOptions.map((ubicacion) => (
-                                    <option key={ubicacion} value={ubicacion} />
-                                  ))}
-                                </datalist>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
+                                                             <TableCell>
+                                 <Select
+                                   value={row.deposito || ''}
+                                   onChange={(e) => handleDepositoChange(row.id, e.target.value)}
+                                   size="small"
+                                   onClick={(e) => e.stopPropagation()}
+                                   sx={{ minWidth: 120 }}
+                                   disabled={loadingDepositos}
+                                   displayEmpty
+                                 >
+                                   <MenuItem value="">
+                                     Sin depósito definido
+                                   </MenuItem>
+                                   {depositos.map((deposito) => (
+                                     <MenuItem key={deposito.id} value={deposito.id}>
+                                       {deposito.description}
+                                     </MenuItem>
+                                   ))}
+                                 </Select>
+                               </TableCell>
+                                                             <TableCell>
+                                 <TextField
+                                   value={row.ubicacion}
+                                   onChange={(e) => handleUbicacionChange(row.id, e.target.value)}
+                                   onBlur={(e) => handleUbicacionBlur(row.id, e.target.value)}
+                                   onKeyPress={(e) => {
+                                     if (e.key === 'Enter') {
+                                       const target = e.target as HTMLInputElement;
+                                       handleUbicacionBlur(row.id, target.value);
+                                     }
+                                   }}
+                                   size="small"
+                                   onClick={(e) => e.stopPropagation()}
+                                   sx={{ minWidth: 120 }}
+                                 />
+                               </TableCell>
+                             </TableRow>
+                           );
+                         })
+                         )}
                         {emptyRows > 0 && (
                           <TableRow
                             style={{
                               height: (dense ? 33 : 53) * emptyRows,
                             }}
                           >
-                            <TableCell colSpan={6} />
+                            <TableCell colSpan={5} />
                           </TableRow>
                         )}
                       </TableBody>
                     </Table>
                   </TableContainer>
-                  <TablePagination
-                    rowsPerPageOptions={[5, 10, 25]}
-                    component="div"
-                    count={userData.length}
-                    rowsPerPage={rowsPerPage}
-                    page={page}
-                    onPageChange={handleChangePage}
-                    onRowsPerPageChange={handleChangeRowsPerPage}
-                    labelRowsPerPage="Filas por página:"
-                    labelDisplayedRows={({ from, to, count }) =>
-                      `${from}-${to} de ${count !== -1 ? count : `más de ${to}`}`
-                    }
-                  />
+                                     <TablePagination
+                     rowsPerPageOptions={[5, 10, 25]}
+                     component="div"
+                     count={filteredData.length}
+                     rowsPerPage={rowsPerPage}
+                     page={page}
+                     onPageChange={handleChangePage}
+                     onRowsPerPageChange={handleChangeRowsPerPage}
+                     labelRowsPerPage="Filas por página:"
+                     labelDisplayedRows={({ from, to, count }) =>
+                       `${from}-${to} de ${count !== -1 ? count : `más de ${to}`}`
+                     }
+                   />
                 </Paper>
-                <FormControlLabel
-                  control={<Switch checked={dense} onChange={handleChangeDense} />}
-                  label="Padding denso"
-                />
-              </Box>
 
-              {/* Botón de guardar */}
-              <div className="flex justify-end">
-                <MTSButton
-                  variant="primary"
-                  size="large"
-                  onClick={() => showNotification('Configuración de ubicaciones guardada exitosamente', 'success')}
-                >
-                  Guardar Configuración
-                </MTSButton>
-              </div>
-            </div>
+                             </Box>
+             </div>
           </TabPanel>
 
           {/* Tab PICKING */}
@@ -1333,44 +1500,109 @@ export default function SettingsPage() {
 
           </TabPanel>
 
-          {/* Tab Test - Contenido original */}
-          <TabPanel value={value} index={7}>
-            <div className="space-y-6">
-              {/* Botones de prueba de endpoints */}
-              <div className="bg-white border border-gray-200 rounded-lg p-4">
-                <h4 className="font-semibold mb-4">Pruebas de API</h4>
-                <div className="flex flex-wrap gap-4">
-                  <button
-                    onClick={testAuthMe}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-                  >
-                    Probar GET /auth/me
-                  </button>
-                  <button
-                    onClick={testTiposDocumentos}
-                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors"
-                  >
-                    Probar GET /config/tipos-documentos
-                  </button>
-                  <button
-                    onClick={testPickingData}
-                    className="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 transition-colors"
-                  >
-                    Probar GET /picking/data
-                  </button>
-                  <button
-                    onClick={testUsers}
-                    className="px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700 transition-colors"
-                  >
-                    Probar GET /config/users
-                  </button>
-                </div>
-                <p className="text-sm text-gray-600 mt-2">
-                  Revisa la consola del navegador para ver los resultados
-                </p>
-              </div>
-            </div>
-          </TabPanel>
+                     {/* Tab Test - Nueva interfaz mejorada */}
+           <TabPanel value={value} index={7}>
+             <div className="space-y-6">
+               <div className="bg-white border border-gray-200 rounded-lg p-6">
+                 <h4 className="font-semibold mb-6">Pruebas de API - Endpoints</h4>
+                 
+                 {/* Input y botones de control */}
+                 <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                   <div className="flex-1">
+                                           <TextField
+                        label="Endpoint a probar"
+                        placeholder="Ej: auth/me, config/users, config/depositos, picking/data, inventario/stock..."
+                        value={testEndpoint}
+                        onChange={(e) => setTestEndpoint(e.target.value)}
+                        size="small"
+                        fullWidth
+                        disabled={testLoading}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            testEndpointCall();
+                          }
+                        }}
+                      />
+                   </div>
+                   <div className="flex gap-2">
+                     <MTSButton
+                       variant="primary"
+                       size="medium"
+                       onClick={testEndpointCall}
+                       disabled={testLoading || !testEndpoint.trim()}
+                     >
+                       {testLoading ? 'Probando...' : 'Probar'}
+                     </MTSButton>
+                     <MTSButton
+                       variant="secondary"
+                       size="medium"
+                       onClick={clearTestResults}
+                       disabled={testLoading}
+                     >
+                       Limpiar
+                     </MTSButton>
+                   </div>
+                 </div>
+
+                                   {/* Endpoints sugeridos */}
+                  <div className="mb-6">
+                    <h5 className="font-medium text-gray-700 mb-3">Endpoints sugeridos (puedes probar cualquier endpoint):</h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                             {[
+                         'auth/me',
+                         'config/users',
+                         'config/tipos-documentos',
+                         'config/estados-documentos',
+                         'config/picking',
+                         'config/depositos',
+                         'config/user-destiny',
+                         'picking/data'
+                       ].map((endpoint) => (
+                        <button
+                          key={endpoint}
+                          onClick={() => setTestEndpoint(endpoint)}
+                          className="text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded-md border transition-colors"
+                          disabled={testLoading}
+                        >
+                          <span className="font-mono text-blue-600">GET</span> /{endpoint}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                 {/* Resultados */}
+                 {(testResult || testError) && (
+                   <div className="border-t pt-6">
+                     <h5 className="font-medium text-gray-700 mb-3">Resultado:</h5>
+                     
+                     {testError && (
+                       <div className="bg-red-50 border border-red-200 rounded-md p-4 mb-4">
+                         <div className="flex items-center">
+                           <MTSIcon name="warning" size="small" color="#dc2626" className="mr-2" />
+                           <span className="text-red-800 font-medium">Error:</span>
+                         </div>
+                         <pre className="text-red-700 text-sm mt-2 whitespace-pre-wrap font-mono">
+                           {testError}
+                         </pre>
+                       </div>
+                     )}
+
+                     {testResult && (
+                       <div className="bg-green-50 border border-green-200 rounded-md p-4">
+                         <div className="flex items-center mb-2">
+                           <MTSIcon name="check" size="small" color="#059669" className="mr-2" />
+                           <span className="text-green-800 font-medium">Respuesta exitosa:</span>
+                         </div>
+                         <pre className="text-green-700 text-sm whitespace-pre-wrap font-mono overflow-auto max-h-96">
+                           {JSON.stringify(testResult, null, 2)}
+                         </pre>
+                       </div>
+                     )}
+                   </div>
+                 )}
+               </div>
+             </div>
+           </TabPanel>
 
         </Box>
       </div>

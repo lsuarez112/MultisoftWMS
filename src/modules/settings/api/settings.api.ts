@@ -101,10 +101,50 @@ export interface PickingConfigResponse {
   [k: string]: unknown;
 }
 
+// Interfaces para usuarios
+export interface User {
+  id: number;
+  name: string;
+  lastName: string;
+  level: number;
+  deposit: string;
+  locations: string;
+}
+
 export interface UsersResponse {
   status: string;
   statusMsg?: string;
-  data?: any;
+  data: {
+    users: User[];
+  };
+  [k: string]: unknown;
+}
+
+// Interfaces para depósitos
+export interface Deposito {
+  id: string;
+  description: string;
+  enabled: boolean;
+  prefix: string;
+  clientId: string;
+  name: string;
+  address: string;
+  city: string;
+  provinceId: number;
+  postalCode: string;
+  phone: string;
+  lastUpdateDate: string;
+  lastUpdateTime: string;
+  groupCode: string;
+  showOnWeb: boolean;
+}
+
+export interface DepositosResponse {
+  status: string;
+  statusMsg?: string;
+  data: {
+    deposits: Deposito[];
+  };
   [k: string]: unknown;
 }
 
@@ -127,5 +167,18 @@ export const SettingsAPI = {
 
   getUsers() {
     return http.get<UsersResponse>('/config/users');
+  },
+
+  getDepositos() {
+    return http.get<DepositosResponse>('/config/depositos');
+  },
+
+  updateUserDestiny(payload: {
+    user: number;
+    destiny: 'deposit' | 'location';
+    deposit?: string;
+    location?: string;
+  }) {
+    return http.post<any>('/config/user-destiny', payload);
   }
 };

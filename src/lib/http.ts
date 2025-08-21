@@ -1,7 +1,7 @@
 import { HttpClient } from './httpClient';
 
 export const http = new HttpClient({
-  baseURL: '',
+  baseURL: '/api',
   acceptedStatusCodes: ['OK', 'SUCCESS'],
   defaultTimeoutMs: 60_000,
   throttleMs: 1000,

@@ -7,6 +7,7 @@ export { MTSIcon } from './ui/MTSIcon';
 export { MTSCheckbox } from './ui/MTSCheckbox';
 export { MTSNotification, useNotification } from './ui/MTSNotification';
 export { ThemeSelector } from './ui/ThemeSelector';
+export { MTSDropdown } from './ui/MTSDropdown';
 
 // Layout Components
 export { default as AppLayout } from './layout/AppLayout';
