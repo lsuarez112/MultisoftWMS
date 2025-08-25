@@ -78,6 +78,9 @@ export class HttpClient {
 
             // Si el backend puede responder sin body (204), evitamos JSON error
             const text = await res.text();
+
+            console.log(text);  
+
             const data = (text ? JSON.parse(text) : {}) as TResp;
 
             // Manejo centralizado de sesión

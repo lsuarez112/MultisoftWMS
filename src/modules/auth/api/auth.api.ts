@@ -22,6 +22,12 @@ export type LogoutResponse = {
   statusMsg?: string;
 };
 
+export type MeResponse = {
+  status: 'OK' | 'SUCCESS' | 'UNAUTHENTICATED' | string;
+  statusMsg?: string;
+  [key: string]: any;
+};
+
 export const AuthAPI = {
   init() {
     return http.post<AuthInitResponse>('/auth/init');
@@ -30,6 +36,9 @@ export const AuthAPI = {
     return http.post<LoginResponse>('/auth/login', payload, {
       headers: { 'X-Login-Nonce': payload.nonce },
     });
+  },
+  me() {
+    return http.get<MeResponse>('/auth/me');
   },
   validateLogin() {
     // En caso de que no este logueado y tenga las credenciales en el localStorage como son

@@ -13,19 +13,19 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api/auth': {
-        target: 'http://192.168.1.10:88',
+        target: 'http://192.168.1.2:88',
         changeOrigin: true,
         xfwd: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       },
       '/api/picking': {
-        target: 'http://192.168.1.10:88',
+        target: 'http://192.168.1.2:88',
         changeOrigin: true,
         xfwd: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       },
       '/api/config': {
-        target: 'http://192.168.1.10:88',
+        target: 'http://192.168.1.2:88',
         changeOrigin: true,
         xfwd: true,
         rewrite: (path) => path.replace(/^\/api/, '')

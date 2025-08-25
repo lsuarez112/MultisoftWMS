@@ -4,12 +4,12 @@ import PrivateRoute from './guards/PrivateRoute';
 import LoginPage from '@/modules/auth/pages/LoginPage';
 import ForgotPasswordPage from '@/modules/auth/pages/ForgotPasswordPage';
 import DashboardPage from '@/modules/dashboard/pages/DashboardPage';
-import OrdersIndexPage from '@/modules/orders/pages/OrdersIndexPage';
 import InventoryPage from '@/modules/inventory/pages/InventoryPage';
 import ReportsPage from '@/modules/reports/pages/ReportsPage';
 import SettingsPage from '@/modules/settings/pages/SettingsPage';
 import ComponentsDemoPage from '@/modules/components-demo/pages/ComponentsDemoPage';
 import PickingPage from '@/modules/picking/pages/PickingPage';
+import PickingItemsPage from '@/modules/picking/pages/PickingItemsPage';
 
 // Páginas temporales para los nuevos módulos
 
@@ -43,7 +43,6 @@ export default function AppRouter() {
       
       {/* Rutas protegidas */}
       <Route path="/" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
-      <Route path="/orders" element={<PrivateRoute><OrdersIndexPage /></PrivateRoute>} />
       <Route path="/inventory" element={<PrivateRoute><InventoryPage /></PrivateRoute>} />
       <Route path="/reports" element={<PrivateRoute><ReportsPage /></PrivateRoute>} />
       <Route path="/settings" element={<PrivateRoute><SettingsPage /></PrivateRoute>} />
@@ -51,6 +50,7 @@ export default function AppRouter() {
       
       {/* Nuevas rutas para los módulos del navbar */}
       <Route path="/picking" element={<PrivateRoute><PickingPage /></PrivateRoute>} />
+      <Route path="/picking/items" element={<PrivateRoute><PickingItemsPage /></PrivateRoute>} />
       <Route path="/packing" element={<PrivateRoute><PackingPage /></PrivateRoute>} />
       <Route path="/control" element={<PrivateRoute><ControlPage /></PrivateRoute>} />
       <Route path="/remito" element={<PrivateRoute><RemitoPage /></PrivateRoute>} />

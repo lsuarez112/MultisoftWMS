@@ -626,6 +626,8 @@ export default function SettingsPage() {
       // Mapeo de endpoints comunes para usar métodos específicos de la API
       switch (endpoint) {
         case 'auth/me':
+          response = await API.auth.me();
+          break;
         case 'auth':
           response = await API.auth.validateLogin();
           break;
