@@ -293,15 +293,14 @@ export default function PickingPage() {
       <MTSCard
         variant="elevated"
         padding="medium"
-        className={`transition-all duration-200 ${isExpanded ? 'ring-2 ring-blue-500' : ''} cursor-pointer hover:shadow-lg`}
-        onClick={() => handleCardExpansionEnPickeo(item.id)}
+        className={`transition-all duration-200 ${isExpanded ? 'ring-2 ring-blue-500' : ''} hover:shadow-lg`}
       >
         <MTSCardHeader>
           <div className="flex justify-between items-start">
             <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
               {item.numero}
             </h3>
-            <MTSBadge variant={getPrioridadVariant(item.prioridad)}>
+            <MTSBadge variant={getPrioridadVariant(item.prioridad)} size="small">
               {item.prioridad}
             </MTSBadge>
           </div>
@@ -329,12 +328,12 @@ export default function PickingPage() {
 
         <MTSCardActions>
           <MTSButton
-            variant={isExpanded ? "primary" : "outline"}
+            variant="ghost"
             size="small"
             onClick={() => handleCardClick(item)}
             fullWidth
           >
-            {isExpanded ? 'Abrir Detalles' : 'Ver Detalles'}
+            Ver Detalles
           </MTSButton>
         </MTSCardActions>
       </MTSCard>
@@ -364,7 +363,7 @@ export default function PickingPage() {
             <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
               {item.numero}
             </h3>
-            <MTSBadge variant={getPrioridadVariant(item.prioridad)}>
+            <MTSBadge variant={getPrioridadVariant(item.prioridad)} size="small">
               {item.prioridad}
             </MTSBadge>
           </div>
@@ -391,12 +390,12 @@ export default function PickingPage() {
         </MTSCardContent>
 
         <MTSCardActions>
-          <div className="flex justify-start w-full">
+          <div className="flex justify-center w-full">
             <MTSCheckbox
               checked={isSelected}
               onChange={(checked) => handleCardSelectionListos(item.id)}
               label="Seleccionar para procesar"
-              className="justify-center"
+              className="justify-center text-sm"
             />
           </div>
         </MTSCardActions>
@@ -431,7 +430,7 @@ export default function PickingPage() {
             <div className="flex items-center gap-2 w-full sm:w-auto">
               {/* Contador de filtros activos */}
               {filtrosActivos > 0 && (
-                <MTSBadge variant="primary" className="mr-2">
+                <MTSBadge variant="primary" size="small" rounded className="mr-2">
                   {filtrosActivos} filtro{filtrosActivos > 1 ? 's' : ''}
                 </MTSBadge>
               )}
@@ -452,7 +451,7 @@ export default function PickingPage() {
       title="Picking"
       subtitle="Gestión de picking y preparación de pedidos"
     >
-      <div className="space-y-6 max-h-screen overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+      <div className={`space-y-6 max-h-screen overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 ${selectedPickingsListos.length > 0 ? 'pb-24' : ''}`}>
         {/* Filtros */}
         <FiltrosSection />
 
@@ -463,7 +462,7 @@ export default function PickingPage() {
               <h2 className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
                 🚀 Pickings en estado de Pickeo
               </h2>
-              <MTSBadge variant="primary">
+              <MTSBadge variant="primary" size="small" rounded>
                 {filteredPickingsEnPickeo.length} pickings
               </MTSBadge>
             </div>
@@ -498,7 +497,7 @@ export default function PickingPage() {
               <h2 className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
                 ✅ Listos para Pickear
               </h2>
-              <MTSBadge variant="success">
+              <MTSBadge variant="success" size="small" rounded>
                 {filteredPickingsListos.length} pickings
               </MTSBadge>
             </div>
@@ -526,31 +525,33 @@ export default function PickingPage() {
           </MTSCardContent>
         </MTSCard>
 
-        {/* Acciones con elementos seleccionados */}
+        {/* Barra flotante en el bottom para pickings seleccionados */}
         {selectedPickingsListos.length > 0 && (
-          <MTSCard variant="elevated" padding="medium" className="bg-green-50 border-green-200">
-            <MTSCardContent>
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <h3 className="text-lg font-semibold text-green-900">
-                  {selectedPickingsListos.length} picking(s) seleccionado(s) para procesar
-                </h3>
-                <div className="flex gap-2">
-                  <MTSButton
-                    variant="secondary"
-                    onClick={() => setSelectedPickingsListos([])}
-                  >
-                    Deseleccionar Todo
-                  </MTSButton>
-                  <MTSButton
-                    variant="success"
-                    onClick={handleProcesarSeleccionados}
-                  >
-                    Procesar Seleccionados
-                  </MTSButton>
-                </div>
+          <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-50 p-4">
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-gray-700">
+                  {selectedPickingsListos.length} picking{selectedPickingsListos.length > 1 ? 's' : ''} seleccionado{selectedPickingsListos.length > 1 ? 's' : ''} para procesar
+                </span>
               </div>
-            </MTSCardContent>
-          </MTSCard>
+              <div className="flex gap-2">
+                <MTSButton
+                  variant="ghost"
+                  size="small"
+                  onClick={() => setSelectedPickingsListos([])}
+                >
+                  Deseleccionar Todo
+                </MTSButton>
+                <MTSButton
+                  variant="success"
+                  size="small"
+                  onClick={handleProcesarSeleccionados}
+                >
+                  Procesar Seleccionados
+                </MTSButton>
+              </div>
+            </div>
+          </div>
         )}
       </div>
       <NotificationComponent />

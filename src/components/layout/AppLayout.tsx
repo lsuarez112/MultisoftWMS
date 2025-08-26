@@ -3,7 +3,7 @@ import { Navbar, Footer } from '@/components';
 
 interface AppLayoutProps {
   children: React.ReactNode;
-  title?: string;
+  title?: string | React.ReactNode;
   subtitle?: string;
 }
 

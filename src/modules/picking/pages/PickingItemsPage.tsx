@@ -157,7 +157,7 @@ export default function PickingItemsPage() {
           fecha: new Date().toLocaleDateString('es-ES'),
           estado: 'En Pickeo',
           totalItems: dummyItems.length,
-          itemsCompletados: dummyItems.filter(item => item.estado === 'Completado').length
+          itemsCompletados: dummyItems.filter(item => getEstadoItem(item) === 'Completado').length
         });
       } else {
         showNotification('No se encontraron items para este pedido', 'warning');
@@ -174,7 +174,7 @@ export default function PickingItemsPage() {
         fecha: new Date().toLocaleDateString('es-ES'),
         estado: 'En Pickeo',
         totalItems: dummyItems.length,
-        itemsCompletados: dummyItems.filter(item => item.estado === 'Completado').length
+        itemsCompletados: dummyItems.filter(item => getEstadoItem(item) === 'Completado').length
       });
     } finally {
       setLoading(false);
@@ -189,9 +189,22 @@ export default function PickingItemsPage() {
   const getEstadoVariant = (estado: string) => {
     switch (estado) {
       case 'Completado': return 'success';
+      case 'Incompleto': return 'warning';
       case 'En Proceso': return 'warning';
       case 'Pendiente': return 'error';
       default: return 'primary';
+    }
+  };
+
+  const getEstadoItem = (item: OrderItem) => {
+    if (item.cantidadPicked === 0) {
+      return 'Pendiente';
+    } else if (item.cantidadPicked === item.cantidad) {
+      return 'Completado';
+    } else if (item.cantidadPicked > 0 && item.cantidadPicked < item.cantidad) {
+      return 'Incompleto';
+    } else {
+      return item.estado;
     }
   };
 
@@ -218,8 +231,8 @@ export default function PickingItemsPage() {
                 {item.nombre}
               </p>
             </div>
-            <MTSBadge variant={getEstadoVariant(item.estado)}>
-              {item.estado}
+            <MTSBadge variant={getEstadoVariant(getEstadoItem(item))}>
+              {getEstadoItem(item)}
             </MTSBadge>
           </div>
 
@@ -288,7 +301,7 @@ export default function PickingItemsPage() {
     if (!selectedItem) return null;
 
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
         <div className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
           <div className="p-6">
             {/* Header */}
@@ -301,8 +314,8 @@ export default function PickingItemsPage() {
                   {selectedItem.nombre}
                 </p>
               </div>
-              <MTSBadge variant={getEstadoVariant(selectedItem.estado)}>
-                {selectedItem.estado}
+              <MTSBadge variant={getEstadoVariant(getEstadoItem(selectedItem))}>
+                {getEstadoItem(selectedItem)}
               </MTSBadge>
             </div>
 
@@ -436,45 +449,69 @@ export default function PickingItemsPage() {
 
   return (
     <AppLayout 
-      title={`Pedido ${orderInfo?.numero}`}
+      title={
+        <div className="flex items-center justify-between">
+          <span>Pedido {orderInfo?.numero}</span>
+          <MTSBadge variant="primary">
+            {orderInfo?.estado}
+          </MTSBadge>
+        </div>
+      }
       subtitle={`${orderInfo?.cliente} - ${orderInfo?.fecha}`}
     >
       <div className="space-y-6">
-        {/* Información del pedido */}
+        {/* Información del pedido con barra de progreso */}
         <MTSCard variant="elevated" padding="medium">
           <MTSCardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-              <div>
-                <p className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
-                  Estado
-                </p>
-                <MTSBadge variant="primary" className="mt-1">
-                  {orderInfo?.estado}
-                </MTSBadge>
-              </div>
-              <div>
-                <p className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
-                  Total Items
-                </p>
-                <p className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
-                  {orderInfo?.totalItems}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
-                  Completados
-                </p>
-                <p className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
-                  {orderInfo?.itemsCompletados}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
-                  Progreso
-                </p>
-                <p className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
-                  {orderInfo ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100) : 0}%
-                </p>
+            <div className="space-y-4">
+              {/* Barra de progreso */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span style={{ color: theme.palette.text.secondary }}>
+                    Progreso del pedido
+                  </span>
+                  <span style={{ color: theme.palette.text.primary }}>
+                    {orderInfo ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100) : 0}%
+                  </span>
+                </div>
+                <div 
+                  className="w-full bg-gray-200 rounded-full h-3 cursor-help relative group"
+                  title={`${items.filter(item => getEstadoItem(item) === 'Completado').length} completados, ${items.filter(item => getEstadoItem(item) === 'Incompleto').length} incompletos, ${items.filter(item => getEstadoItem(item) === 'Pendiente').length} pendientes`}
+                >
+                  <div 
+                    className="h-3 rounded-full transition-all duration-500 ease-out"
+                    style={{ 
+                      width: `${orderInfo ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100) : 0}%`,
+                      backgroundColor: theme.palette.primary.main 
+                    }}
+                  />
+                  
+                  {/* Tooltip personalizado */}
+                  <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-sm rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                    <div className="text-center">
+                      <div className="font-medium">Detalles del progreso</div>
+                      <div className="text-xs mt-1">
+                        <div className="flex items-center justify-between">
+                          <span>Completados:</span>
+                          <span className="ml-2 font-medium text-green-400">{items.filter(item => getEstadoItem(item) === 'Completado').length}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span>Incompletos:</span>
+                          <span className="ml-2 font-medium text-yellow-400">{items.filter(item => getEstadoItem(item) === 'Incompleto').length}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span>Pendientes:</span>
+                          <span className="ml-2 font-medium text-blue-400">{items.filter(item => getEstadoItem(item) === 'Pendiente').length}</span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-gray-600 pt-1 mt-1">
+                          <span>Total:</span>
+                          <span className="ml-2 font-medium">{orderInfo?.totalItems}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800"></div>
+                  </div>
+                </div>
               </div>
             </div>
           </MTSCardContent>
