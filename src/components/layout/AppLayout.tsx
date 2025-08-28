@@ -18,7 +18,7 @@ export default function AppLayout({
       <Navbar />
       
       {/* Contenido principal */}
-      <main className="flex-1 p-6 min-h-[calc(100vh-200px)]">
+      <main className="flex-1 p-6 min-h-[calc(100vh-200px)] bg-gray-50">
         <div className="max-w-7xl mx-auto">
           {/* Título y subtítulo */}
           {(title || subtitle) && (

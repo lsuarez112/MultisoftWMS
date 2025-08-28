@@ -14,6 +14,20 @@ export interface PickingItemsResponse {
     [k: string]: unknown;
 }
 
+export interface ProcessPickingRequest {
+    pickingRecnos: number[];
+}
+
+export interface ProcessPickingResponse {
+    status: string;
+    statusMsg?: string;
+    data?: {
+        id: number;
+        [k: string]: unknown;
+    };
+    [k: string]: unknown;
+}
+
 export const PickingAPI = {
 
     getPickingData(params: { recnos?: string } = {}) {
@@ -60,6 +74,15 @@ export const PickingAPI = {
         });
         
         return http.get<PickingItemsResponse>(`/picking/items?${searchParams.toString()}`);
+    },
+
+    /**
+     * Procesa múltiples pickings seleccionados
+     * @param request - Objeto con los recnos de los pickings a procesar
+     * @returns Promise con la respuesta del servidor que incluye el ID del picking procesado
+     */
+    processPickingSelection(request: ProcessPickingRequest) {
+        return http.post<ProcessPickingResponse>('/picking/process', request);
     }
 
 }

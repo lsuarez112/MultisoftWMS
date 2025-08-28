@@ -139,31 +139,33 @@ export default function PickingItemsPage() {
       const apiParams: any = {};
       
       if (pickingId) {
-        apiParams.picking = pickingId;
-      } else if (documentos) {
-        apiParams.documentos = documentos;
-      }
-      
-      // Llamada al API
-      const response = await API.picking.getPickingItems(apiParams);
-      
-      if (response.data) {
-        // TODO: Mapear respuesta real del API
-        // Por ahora usamos datos dummy
-        setItems(dummyItems);
-        setOrderInfo({
-          numero: pickingId ? `PED-${pickingId}` : 'PED-MULTI',
-          cliente: 'Cliente Ejemplo',
-          fecha: new Date().toLocaleDateString('es-ES'),
-          estado: 'En Pickeo',
-          totalItems: dummyItems.length,
-          itemsCompletados: dummyItems.filter(item => getEstadoItem(item) === 'Completado').length
-        });
+        apiParams.recnos = pickingId;
+        console.log(`🔄 Ingresó a la página de items con el ID de picking seleccionado: ${pickingId}`);
+        console.log(`📡 Se va a hacer GET a /picking/data con el parámetro: recnos=${pickingId}`);
+        console.log(`⏳ API call comentado - esperando que el backend esté listo`);
       } else {
-        showNotification('No se encontraron items para este pedido', 'warning');
+        console.log(`🔄 Ingresó a la página de items sin ID de picking`);
+        console.log(`📡 Se va a hacer GET a /picking/data sin parámetros (retorna todos los pickings y documentos posibles)`);
+        console.log(`⏳ API call comentado - esperando que el backend esté listo`);
       }
+      
+      // TODO: Descomentar cuando el backend esté listo
+      // const response = await API.picking.getPickingData(apiParams);
+      // console.log('📊 Respuesta del endpoint /picking/data:', response);
+      
+      // Por ahora usamos datos dummy directamente
+      setItems(dummyItems);
+      setOrderInfo({
+        numero: pickingId ? `PED-${pickingId}` : 'PED-MULTI',
+        cliente: 'Cliente Ejemplo',
+        fecha: new Date().toLocaleDateString('es-ES'),
+        estado: 'En Pickeo',
+        totalItems: dummyItems.length,
+        itemsCompletados: dummyItems.filter(item => getEstadoItem(item) === 'Completado').length
+      });
+      
     } catch (error) {
-      console.error('Error cargando items:', error);
+      console.error('❌ Error cargando items:', error);
       showNotification('Error al cargar los items del pedido', 'error');
       
       // Fallback a datos dummy en caso de error
@@ -451,17 +453,23 @@ export default function PickingItemsPage() {
     <AppLayout 
       title={
         <div className="flex items-center justify-between">
-          <span>Pedido {orderInfo?.numero}</span>
+          <span>
+            {pickingId ? `Picking ID: ${pickingId}` : 'Todos los Pickings'}
+          </span>
           <MTSBadge variant="primary">
             {orderInfo?.estado}
           </MTSBadge>
         </div>
       }
-      subtitle={`${orderInfo?.cliente} - ${orderInfo?.fecha}`}
-    >
-      <div className="space-y-6">
-        {/* Información del pedido con barra de progreso */}
-        <MTSCard variant="elevated" padding="medium">
+      subtitle={
+        pickingId 
+          ? `Items del picking procesado - ${orderInfo?.cliente} - ${orderInfo?.fecha}`
+          : `Todos los pickings y documentos disponibles para procesar - ${orderInfo?.fecha}`
+      }
+         >
+       <div className="space-y-6">
+         {/* Información del pedido con barra de progreso */}
+         <MTSCard variant="elevated" padding="medium">
           <MTSCardContent>
             <div className="space-y-4">
               {/* Barra de progreso */}
@@ -521,29 +529,18 @@ export default function PickingItemsPage() {
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <h2 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-              Items del Pedido
+              {pickingId ? 'Items del Picking' : 'Pickings Disponibles'}
             </h2>
             <MTSBadge variant="primary">
-              {items.length} items
+              {items.length} {pickingId ? 'items' : 'pickings'}
             </MTSBadge>
           </div>
 
-          {items.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
-
-        {/* Botón de regreso */}
-        <div className="flex justify-center pt-6">
-          <MTSButton 
-            variant="outline"
-            onClick={() => navigate(-1)}
-          >
-            <MTSIcon name="arrow-left" className="mr-2" />
-            Volver
-          </MTSButton>
-        </div>
-      </div>
+                     {items.map((item) => (
+             <ItemCard key={item.id} item={item} />
+           ))}
+         </div>
+       </div>
 
       {/* Modal de detalles */}
       {showModal && <ItemModal />}

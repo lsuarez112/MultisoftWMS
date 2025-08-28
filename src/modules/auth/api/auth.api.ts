@@ -25,6 +25,14 @@ export type LogoutResponse = {
 export type MeResponse = {
   status: 'OK' | 'SUCCESS' | 'UNAUTHENTICATED' | string;
   statusMsg?: string;
+  user?: {
+    sessionUserName: string;
+    sessionUID: string;
+    isLogged: boolean;
+    sessionLevel: number;
+    deposit?: string;
+    locations?: string;
+  };
   [key: string]: any;
 };
 

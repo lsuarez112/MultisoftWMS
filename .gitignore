@@ -47,3 +47,4 @@ web/
 *.shp
 map/
 obj/
+*.bct
