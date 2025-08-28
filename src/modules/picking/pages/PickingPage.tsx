@@ -430,10 +430,13 @@ export default function PickingPage() {
       try {
         // Llamar al endpoint real para procesar pickings seleccionados
         const response = await API.picking.processPickingSelection({
-          pickingRecnos: selectedPickingsListos
+          pickingRecnos: ['uO5JEfGh2gQHXUu1gHal'], // ID hardcodeado para pruebas
+          deposit: filterDeposit, // Enviar el filtro de depósito
+          location: filterLocation // Enviar el filtro de ubicación
         });
         
         console.log('Respuesta del endpoint /picking/process:', response);
+        console.log('Filtros enviados - Depósito:', filterDeposit, 'Ubicación:', filterLocation);
         
         if (response.status === 'success' && response.data?.id) {
           showNotification(`Se procesaron exitosamente ${selectedPickingsListos.length} picking(s)`, 'success');
@@ -469,7 +472,12 @@ export default function PickingPage() {
       const matchesZona = filterZona === '' || item.zona === filterZona;
       const matchesPrioridad = filterPrioridad === '' || item.prioridad === filterPrioridad;
       const matchesDeposit = filterDeposit === '' || (item.deposit && item.deposit === filterDeposit);
-      const matchesLocation = filterLocation === '' || (item.location && item.location === filterLocation);
+      
+      // Filtro de ubicación simple - busca si el texto ingresado contiene la ubicación
+      const matchesLocation = filterLocation === '' || (() => {
+        if (!item.location) return false;
+        return filterLocation.toLowerCase().trim().includes(item.location.toLowerCase());
+      })();
 
       return matchesSearch && matchesZona && matchesPrioridad && matchesDeposit && matchesLocation;
     });
@@ -484,7 +492,12 @@ export default function PickingPage() {
       const matchesZona = filterZona === '' || item.zona === filterZona;
       const matchesPrioridad = filterPrioridad === '' || item.prioridad === filterPrioridad;
       const matchesDeposit = filterDeposit === '' || (item.deposit && item.deposit === filterDeposit);
-      const matchesLocation = filterLocation === '' || (item.location && item.location === filterLocation);
+      
+      // Filtro de ubicación simple - busca si el texto ingresado contiene la ubicación
+      const matchesLocation = filterLocation === '' || (() => {
+        if (!item.location) return false;
+        return filterLocation.toLowerCase().trim().includes(item.location.toLowerCase());
+      })();
 
       return matchesSearch && matchesZona && matchesPrioridad && matchesDeposit && matchesLocation;
     });

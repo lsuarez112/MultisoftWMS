@@ -83,6 +83,7 @@ export interface PickingConfigPayload {
   daysFromCurrent?: string;
   dateTo?: string;
   daysToCurrent?: string;
+  prefijoPicking?: string;
 }
 
 export interface PickingConfigResponse {
@@ -97,6 +98,7 @@ export interface PickingConfigResponse {
     daysFromCurrent?: string;
     dateTo?: string;
     daysToCurrent?: string;
+    prefijoPicking?: string;
   };
   [k: string]: unknown;
 }

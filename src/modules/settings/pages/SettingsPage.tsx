@@ -333,6 +333,9 @@ export default function SettingsPage() {
   const [fechaHasta, setFechaHasta] = useState<string>('');
   const [diasHastaActual, setDiasHastaActual] = useState<string>('');
 
+  // Estado para prefijo de picking
+  const [prefijoPicking, setPrefijoPicking] = useState<string>('');
+
   // Estados para puertas de panel
   const [puertaPicking, setPuertaPicking] = useState<number | undefined>(undefined);
   const [puertaPickingControl, setPuertaPickingControl] = useState<number | undefined>(undefined);
@@ -470,6 +473,11 @@ export default function SettingsPage() {
         if (config.daysToCurrent) {
           setDiasHastaActual(config.daysToCurrent);
         }
+
+        // Establecer prefijo de picking
+        if (config.prefijoPicking) {
+          setPrefijoPicking(config.prefijoPicking);
+        }
       }
     } catch (error) {
       console.error('Error al cargar configuración de picking:', error);
@@ -574,7 +582,8 @@ export default function SettingsPage() {
         dateFrom: fechaDesde || undefined,
         daysFromCurrent: diasDesdeActual || undefined,
         dateTo: fechaHasta || undefined,
-        daysToCurrent: diasHastaActual || undefined
+        daysToCurrent: diasHastaActual || undefined,
+        prefijoPicking: prefijoPicking || undefined
       };
 
       console.log('Enviando configuración de picking:', payload);
@@ -1137,102 +1146,118 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Tarjeta: Configuración de Documentos */}
-              <div className="bg-white border border-gray-200 rounded-lg p-4">
-                <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+                             {/* Tarjeta: Configuración de Documentos */}
+               <div className="bg-white border border-gray-200 rounded-lg p-4">
+                 <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
 
-                {/* Select múltiple para tipos de documentos */}
-                <div className="max-w-md mb-4">
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="tipos-documentos-label">Tipos de Documentos</InputLabel>
-                    <Select
-                      labelId="tipos-documentos-label"
-                      id="tipos-documentos-select"
-                      multiple
-                      value={selectedTiposDocumentos}
-                      onChange={handleTiposDocumentosChange}
-                      input={<OutlinedInput label="Tipos de Documentos" />}
-                      renderValue={(selected) => (
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                          {selected.map((value) => {
-                            const tipo = tiposDocumentos.find(t => t.id === value);
-                            return (
-                              <MTSBadge
-                                key={value}
-                                variant="primary"
-                                size="small"
-                                rounded
-                              >
-                                {tipo ? `${tipo.letter} - ${capitalizarTexto(tipo.name)}` : value}
-                              </MTSBadge>
-                            );
-                          })}
-                        </Box>
-                      )}
-                      MenuProps={MenuProps}
-                      disabled={loadingTiposDocumentos}
-                    >
-                      {tiposDocumentos.map((tipo) => (
-                        <MenuItem
-                          key={tipo.id}
-                          value={tipo.id}
-                          style={getStyles(tipo.id, selectedTiposDocumentos, theme)}
-                        >
-                          {tipo.letter} - {capitalizarTexto(tipo.name)}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  {loadingTiposDocumentos && (
-                    <p className="text-sm text-gray-500 mt-2">Cargando tipos de documentos...</p>
-                  )}
-                </div>
+                 {/* Input para Prefijo de Pickings */}
+                 <div className="max-w-md mb-4">
+                   <TextField
+                     label="Prefijo de Pickings"
+                     type="text"
+                     value={prefijoPicking}
+                     onChange={(event) => setPrefijoPicking(event.target.value)}
+                     size="small"
+                     fullWidth
+                     placeholder="Ej: PICK"
+                     inputProps={{
+                       maxLength: 10
+                     }}
+                   />
+                 </div>
 
-                {/* Select para Estado de Pedido A Preparar */}
-                <div className="max-w-md mb-4">
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="estado-preparar-label">Estado de Pedido A Preparar</InputLabel>
-                    <Select
-                      labelId="estado-preparar-label"
-                      id="estado-preparar-select"
-                      value={selectedEstadoPreparar}
-                      onChange={handleEstadoPrepararChange}
-                      input={<OutlinedInput label="Estado de Pedido A Preparar" />}
-                      disabled={loadingEstadosDocumentos}
-                    >
-                      {estadosDocumentos.map((estado) => (
-                        <MenuItem key={estado.name} value={estado.name}>
-                          {capitalizarTexto(estado.description || estado.name)}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  {loadingEstadosDocumentos && (
-                    <p className="text-sm text-gray-500 mt-2">Cargando estados de documentos...</p>
-                  )}
-                </div>
+                 {/* Select múltiple para tipos de documentos */}
+                 <div className="max-w-md mb-4">
+                   <FormControl fullWidth size="small">
+                     <InputLabel id="tipos-documentos-label">Tipos de Documentos</InputLabel>
+                     <Select
+                       labelId="tipos-documentos-label"
+                       id="tipos-documentos-select"
+                       multiple
+                       value={selectedTiposDocumentos}
+                       onChange={handleTiposDocumentosChange}
+                       input={<OutlinedInput label="Tipos de Documentos" />}
+                       renderValue={(selected) => (
+                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                           {selected.map((value) => {
+                             const tipo = tiposDocumentos.find(t => t.id === value);
+                             return (
+                               <MTSBadge
+                                 key={value}
+                                 variant="primary"
+                                 size="small"
+                                 rounded
+                               >
+                                 {tipo ? `${tipo.letter} - ${capitalizarTexto(tipo.name)}` : value}
+                               </MTSBadge>
+                             );
+                           })}
+                         </Box>
+                       )}
+                       MenuProps={MenuProps}
+                       disabled={loadingTiposDocumentos}
+                     >
+                       {tiposDocumentos.map((tipo) => (
+                         <MenuItem
+                           key={tipo.id}
+                           value={tipo.id}
+                           style={getStyles(tipo.id, selectedTiposDocumentos, theme)}
+                         >
+                           {tipo.letter} - {capitalizarTexto(tipo.name)}
+                         </MenuItem>
+                       ))}
+                     </Select>
+                   </FormControl>
+                   {loadingTiposDocumentos && (
+                     <p className="text-sm text-gray-500 mt-2">Cargando tipos de documentos...</p>
+                   )}
+                 </div>
 
-                {/* Select para Estado de Pedido En Picking */}
-                <div className="max-w-md">
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="estado-picking-label">Estado de Pedido En Picking</InputLabel>
-                    <Select
-                      labelId="estado-picking-label"
-                      id="estado-picking-select"
-                      value={selectedEstadoPicking}
-                      onChange={handleEstadoPickingChange}
-                      input={<OutlinedInput label="Estado de Pedido En Picking" />}
-                      disabled={loadingEstadosDocumentos}
-                    >
-                      {estadosDocumentos.map((estado) => (
-                        <MenuItem key={estado.name} value={estado.name}>
-                          {capitalizarTexto(estado.description || estado.name)}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </div>
-              </div>
+                 {/* Select para Estado de Pedido A Preparar */}
+                 <div className="max-w-md mb-4">
+                   <FormControl fullWidth size="small">
+                     <InputLabel id="estado-preparar-label">Estado de Pedido A Preparar</InputLabel>
+                     <Select
+                       labelId="estado-preparar-label"
+                       id="estado-preparar-select"
+                       value={selectedEstadoPreparar}
+                       onChange={handleEstadoPrepararChange}
+                       input={<OutlinedInput label="Estado de Pedido A Preparar" />}
+                       disabled={loadingEstadosDocumentos}
+                     >
+                       {estadosDocumentos.map((estado) => (
+                         <MenuItem key={estado.name} value={estado.name}>
+                           {capitalizarTexto(estado.description || estado.name)}
+                         </MenuItem>
+                       ))}
+                     </Select>
+                   </FormControl>
+                   {loadingEstadosDocumentos && (
+                     <p className="text-sm text-gray-500 mt-2">Cargando estados de documentos...</p>
+                   )}
+                 </div>
+
+                 {/* Select para Estado de Pedido En Picking */}
+                 <div className="max-w-md">
+                   <FormControl fullWidth size="small">
+                     <InputLabel id="estado-picking-label">Estado de Pedido En Picking</InputLabel>
+                     <Select
+                       labelId="estado-picking-label"
+                       id="estado-picking-select"
+                       value={selectedEstadoPicking}
+                       onChange={handleEstadoPickingChange}
+                       input={<OutlinedInput label="Estado de Pedido En Picking" />}
+                       disabled={loadingEstadosDocumentos}
+                     >
+                       {estadosDocumentos.map((estado) => (
+                         <MenuItem key={estado.name} value={estado.name}>
+                           {capitalizarTexto(estado.description || estado.name)}
+                         </MenuItem>
+                       ))}
+                     </Select>
+                   </FormControl>
+                 </div>
+               </div>
 
               {/* Botón de guardar sin tarjeta */}
               <div className="flex justify-end">

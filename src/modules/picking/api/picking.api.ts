@@ -15,7 +15,9 @@ export interface PickingItemsResponse {
 }
 
 export interface ProcessPickingRequest {
-    pickingRecnos: number[];
+    pickingRecnos: (number | string)[];
+    deposit?: string; // Filtro de depósito opcional
+    location?: string; // Filtro de ubicación opcional
 }
 
 export interface ProcessPickingResponse {

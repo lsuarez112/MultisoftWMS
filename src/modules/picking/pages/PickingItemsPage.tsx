@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/theme/ThemeContext';
 import { 
@@ -12,6 +12,8 @@ import {
 } from '@/components';
 import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
+import BarcodeScanner from 'react-qr-barcode-scanner';
+import ScannerTest from '@/components/ScannerTest';
 
 // Datos dummy para los items
 const dummyItems = [
@@ -123,6 +125,12 @@ export default function PickingItemsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<OrderItem | null>(null);
   const [showModal, setShowModal] = useState(false);
+  
+  // Estados para el escáner de códigos QR/barras
+  const [scannedData, setScannedData] = useState<string>('');
+  const [showScanner, setShowScanner] = useState(false);
+  const [scannerError, setScannerError] = useState<string>('');
+  const [cameraPermission, setCameraPermission] = useState<boolean>(false);
 
   // Obtener parámetros de la URL
   const pickingId = searchParams.get('picking');
@@ -212,6 +220,11 @@ export default function PickingItemsPage() {
 
   const getProgresoPorcentaje = (item: OrderItem) => {
     return Math.round((item.cantidadPicked / item.cantidad) * 100);
+  };
+
+  // Función para manejar el toggle del escáner
+  const handleScannerToggle = () => {
+    setShowScanner(!showScanner);
   };
 
   const ItemCard = ({ item }: { item: OrderItem }) => (
@@ -404,6 +417,81 @@ export default function PickingItemsPage() {
               </div>
             </div>
 
+                         {/* Control de escaneo de códigos QR/barras */}
+             <div className="mb-6 p-4 border rounded-lg border-gray-300">
+               <h3 className="font-medium mb-3" style={{ color: theme.palette.text.primary }}>
+                 Escanear Código
+               </h3>
+               
+               <div className="flex gap-3 items-center mb-3">
+                 <MTSButton 
+                   variant="secondary"
+                   onClick={handleScannerToggle}
+                   size="small"
+                   className="flex items-center gap-2"
+                 >
+                   <MTSIcon name="search" size="small" />
+                   {showScanner ? 'Ocultar Cámara' : 'Abrir Cámara'}
+                 </MTSButton>
+                 
+                 <div className="flex-1">
+                   <input
+                     type="text"
+                     value={scannedData}
+                     onChange={(e) => setScannedData(e.target.value)}
+                     placeholder="Código escaneado aparecerá aquí..."
+                     className="w-full px-3 py-2 border rounded-md text-sm border-gray-300 bg-white text-gray-900"
+                   />
+                 </div>
+               </div>
+
+                               {/* Mensaje de error */}
+                {scannerError && (
+                  <div className="mb-3 p-2 bg-red-100 border border-red-300 rounded text-sm text-red-800">
+                    ❌ {scannerError}
+                  </div>
+                )}
+                
+                {showScanner && (
+                  <div className="border rounded-lg overflow-hidden border-gray-300">
+                    <div className="p-2 bg-gray-100 text-sm text-gray-600">
+                      📹 Cámara activa - Apunta el código QR/barras hacia la cámara
+                    </div>
+                    <BarcodeScanner
+                      width={400}
+                      height={300}
+                      onUpdate={(err, result) => {
+                        if (result) {
+                          console.log('Código escaneado:', result.getText());
+                          setScannedData(result.getText());
+                          showNotification(`Código escaneado: ${result.getText()}`, 'success');
+                          setScannerError('');
+                        } else if (err) {
+                          console.error('Error del escáner:', err);
+                          setScannerError(`Error: ${typeof err === 'object' && err !== null && 'message' in err ? (err as any).message : 'Error desconocido'}`);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+
+               {/* Botón de prueba para simular escaneo */}
+               <div className="mt-3">
+                 <MTSButton 
+                   variant="outline"
+                   onClick={() => {
+                     const testCode = `TEST-${Date.now()}`;
+                     setScannedData(testCode);
+                     showNotification(`Código de prueba: ${testCode}`, 'info');
+                   }}
+                   size="small"
+                   className="text-xs"
+                 >
+                   🧪 Probar con código de prueba
+                 </MTSButton>
+               </div>
+             </div>
+
             {/* Botones */}
             <div className="flex gap-3 justify-end">
               <MTSButton 
@@ -467,8 +555,15 @@ export default function PickingItemsPage() {
           : `Todos los pickings y documentos disponibles para procesar - ${orderInfo?.fecha}`
       }
          >
-       <div className="space-y-6">
-         {/* Información del pedido con barra de progreso */}
+               <div className="space-y-6">
+          {/* Componente de prueba del escáner - TEMPORAL */}
+          <MTSCard variant="elevated" padding="medium">
+            <MTSCardContent>
+              <ScannerTest />
+            </MTSCardContent>
+          </MTSCard>
+
+          {/* Información del pedido con barra de progreso */}
          <MTSCard variant="elevated" padding="medium">
           <MTSCardContent>
             <div className="space-y-4">
