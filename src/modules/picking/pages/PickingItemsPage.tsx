@@ -13,7 +13,6 @@ import {
 import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
 import BarcodeScanner from 'react-qr-barcode-scanner';
-import ScannerTest from '@/components/ScannerTest';
 
 // Datos dummy para los items
 const dummyItems = [
@@ -452,28 +451,37 @@ export default function PickingItemsPage() {
                   </div>
                 )}
                 
-                {showScanner && (
-                  <div className="border rounded-lg overflow-hidden border-gray-300">
-                    <div className="p-2 bg-gray-100 text-sm text-gray-600">
-                      📹 Cámara activa - Apunta el código QR/barras hacia la cámara
-                    </div>
-                    <BarcodeScanner
-                      width={400}
-                      height={300}
-                      onUpdate={(err, result) => {
-                        if (result) {
-                          console.log('Código escaneado:', result.getText());
-                          setScannedData(result.getText());
-                          showNotification(`Código escaneado: ${result.getText()}`, 'success');
-                          setScannerError('');
-                        } else if (err) {
-                          console.error('Error del escáner:', err);
-                          setScannerError(`Error: ${typeof err === 'object' && err !== null && 'message' in err ? (err as any).message : 'Error desconocido'}`);
-                        }
-                      }}
-                    />
-                  </div>
-                )}
+                                 {showScanner && (
+                   <div className="border rounded-lg overflow-hidden border-gray-300">
+                     <div className="p-2 bg-gray-100 text-sm text-gray-600 flex items-center justify-between">
+                       <span>📹 Cámara activa - Apunta el código QR/barras hacia la cámara</span>
+                       <div className="flex items-center gap-2">
+                         <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                         <span className="text-xs">Escaneando...</span>
+                       </div>
+                     </div>
+                     <BarcodeScanner
+                       width={400}
+                       height={300}
+                       onUpdate={(err: any, result: any) => {
+                         if (result) {
+                           console.log('Código escaneado:', result.text);
+                           setScannedData(result.text);
+                           showNotification(`Código escaneado: ${result.text}`, 'success');
+                           setScannerError('');
+                         } else if (err) {
+                           console.error('Error del escáner:', err);
+                           // Solo mostrar errores específicos, no el error de "No MultiFormat Readers"
+                           if (err.message && !err.message.includes('No MultiFormat Readers')) {
+                             setScannerError(`Error: ${err.message}`);
+                           }
+                         }
+                       }}
+                       delay={500}
+                       facingMode="environment"
+                     />
+                   </div>
+                 )}
 
                {/* Botón de prueba para simular escaneo */}
                <div className="mt-3">
@@ -556,10 +564,107 @@ export default function PickingItemsPage() {
       }
          >
                <div className="space-y-6">
-          {/* Componente de prueba del escáner - TEMPORAL */}
+          {/* Componente de prueba del escáner QR */}
           <MTSCard variant="elevated" padding="medium">
             <MTSCardContent>
-              <ScannerTest />
+              <div className="space-y-4">
+                <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
+                  🧪 Prueba del Escáner QR/Barras
+                </h3>
+                                 <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+                   Prueba el escáner de códigos QR y códigos de barras directamente en esta página
+                 </p>
+                 
+                 {/* Consejos para mejor escaneo */}
+                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                   <h4 className="font-medium text-sm mb-2" style={{ color: theme.palette.text.primary }}>
+                     💡 Consejos para mejor escaneo:
+                   </h4>
+                   <ul className="text-xs space-y-1" style={{ color: theme.palette.text.secondary }}>
+                     <li>• Mantén el código a una distancia de 10-30 cm de la cámara</li>
+                     <li>• Asegúrate de que el código esté bien iluminado</li>
+                     <li>• Mantén la cámara estable y el código centrado</li>
+                     <li>• Para códigos QR, apunta hacia el centro del código</li>
+                     <li>• Para códigos de barras, mantén el código horizontal</li>
+                   </ul>
+                 </div>
+                
+                <div className="flex gap-4 items-center">
+                  <MTSButton 
+                    variant="secondary"
+                    onClick={() => setShowScanner(!showScanner)}
+                    size="small"
+                    className="flex items-center gap-2"
+                  >
+                    <MTSIcon name="search" size="small" />
+                    {showScanner ? 'Ocultar Cámara' : 'Abrir Cámara'}
+                  </MTSButton>
+                  
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      value={scannedData}
+                      onChange={(e) => setScannedData(e.target.value)}
+                      placeholder="Código escaneado aparecerá aquí..."
+                      className="w-full px-3 py-2 border rounded-md text-sm border-gray-300 bg-white text-gray-900"
+                    />
+                  </div>
+                </div>
+
+                {scannerError && (
+                  <div className="p-2 bg-red-100 border border-red-300 rounded text-sm text-red-800">
+                    ❌ {scannerError}
+                  </div>
+                )}
+                
+                                 {showScanner && (
+                   <div className="border rounded-lg overflow-hidden border-gray-300">
+                     <div className="p-2 bg-gray-100 text-sm text-gray-600 flex items-center justify-between">
+                       <span>📹 Cámara activa - Apunta el código QR/barras hacia la cámara</span>
+                       <div className="flex items-center gap-2">
+                         <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                         <span className="text-xs">Escaneando...</span>
+                       </div>
+                     </div>
+                                          <BarcodeScanner
+                        width={400}
+                        height={300}
+                        onUpdate={(err: any, result: any) => {
+                          if (result) {
+                            console.log('Código escaneado:', result.text);
+                            setScannedData(result.text);
+                            showNotification(`Código escaneado: ${result.text}`, 'success');
+                            setScannerError('');
+                          } else if (err) {
+                            console.error('Error del escáner:', err);
+                            // Solo mostrar errores específicos, no el error de "No MultiFormat Readers"
+                            if (err.message && !err.message.includes('No MultiFormat Readers')) {
+                              setScannerError(`Error: ${err.message}`);
+                            }
+                          }
+                        }}
+                        delay={500}
+                        facingMode="environment"
+                      />
+                  </div>
+                )}
+
+                {/* Botón de prueba para simular escaneo */}
+                <div className="mt-3">
+                  <MTSButton 
+                    variant="outline"
+                    onClick={() => {
+                      const testCode = `TEST-${Date.now()}`;
+                      setScannedData(testCode);
+                      showNotification(`Código de prueba: ${testCode}`, 'info');
+                    }}
+                    size="small"
+                    className="text-xs"
+                  >
+                    🧪 Probar con código de prueba
+                  </MTSButton>
+                </div>
+              </div>
             </MTSCardContent>
           </MTSCard>
 
