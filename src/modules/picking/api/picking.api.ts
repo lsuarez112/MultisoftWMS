@@ -84,6 +84,7 @@ export const PickingAPI = {
      * @returns Promise con la respuesta del servidor que incluye el ID del picking procesado
      */
     processPickingSelection(request: ProcessPickingRequest) {
+        console.log('request', request);
         return http.post<ProcessPickingResponse>('/picking/process', request);
     }
 

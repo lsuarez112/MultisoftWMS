@@ -9,15 +9,22 @@ export default function PrivateRoute({ children }: { children: React.ReactNode }
 
   React.useEffect(() => {
     let mounted = true;
-    API.auth.validateLogin().then(user => {
-      if (!mounted) return;
-      setStatus(user ? 'ok' : 'nope');
-    });
+    API.auth.validateLogin()
+      .then(response => {
+        if (!mounted) return;
+        // Si el backend retorna OK, permitir acceso
+        setStatus(response.status === 'OK' ? 'ok' : 'nope');
+      })
+      .catch(error => {
+        if (!mounted) return;
+        console.log('Validation failed:', error);
+        setStatus('nope');
+      });
     return () => { mounted = false; };
   }, []);
 
   if (status === 'checking') {
-    return <div>Verificando sesión…</div>; // o loader de MUI
+    return <div>Verificando sesión…</div>;
   }
 
   if (status === 'nope') {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { authService, type AuthState, type AuthUser } from '../services/auth.service';
+import { AuthAPI } from '../api/auth.api';
 
 export function useAuth() {
   const [authState, setAuthState] = useState<AuthState>(authService.getAuth());
@@ -28,8 +29,10 @@ export function useAuth() {
   }, []);
 
   const login = (token: string, user: AuthUser, remember: boolean = false) => {
+    console.log('🔑 Hook login llamado:', { token: !!token, user: user.name, remember });
     authService.setAuth(token, user, remember);
     setAuthState(authService.getAuth());
+    console.log('✅ Estado de autenticación actualizado');
   };
 
   const logout = async () => {

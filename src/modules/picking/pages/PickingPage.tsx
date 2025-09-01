@@ -346,7 +346,7 @@ export default function PickingPage() {
   // Estados separados para cada sección
   const [selectedPickingsListos, setSelectedPickingsListos] = useState<number[]>([]);
   const [expandedPickingsEnPickeo, setExpandedPickingsEnPickeo] = useState<number | null>(null);
-  
+
   // Estado para loading del botón de procesar
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -365,34 +365,34 @@ export default function PickingPage() {
     try {
       console.log('🔄 Cargando datos del usuario desde /auth/me...');
       const response = await API.auth.me();
-      
+
       console.log('📊 Respuesta de /auth/me:', response);
-      
-             if (response.status === 'OK' || response.status === 'SUCCESS') {
-         const userInfo = response.user;
-         if (userInfo && userInfo.isLogged) {
-           setUserData({
-             deposit: userInfo.deposit,
-             locations: userInfo.locations || ''
-           });
-           
-           // Setear filtros por defecto basados en el usuario
-           if (userInfo.deposit) {
-             setFilterDeposit(userInfo.deposit);
-             console.log(`🏢 Filtro de depósito seteado automáticamente: ${userInfo.deposit}`);
-           }
-           
-           if (userInfo.locations) {
-             // Si tiene ubicaciones específicas, setear el filtro
-             setFilterLocation(userInfo.locations);
-             console.log(`📍 Filtro de ubicación seteado automáticamente: ${userInfo.locations}`);
-           }
-           
-           console.log(`👤 Usuario logueado: ${userInfo.sessionUserName} (UID: ${userInfo.sessionUID}, Nivel: ${userInfo.sessionLevel})`);
-           console.log('✅ Datos del usuario cargados y filtros configurados');
-         } else {
-           console.warn('⚠️ Usuario no está logueado o datos incompletos');
-         }
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        const userInfo = response.user;
+        if (userInfo && userInfo.isLogged) {
+          setUserData({
+            deposit: userInfo.deposit,
+            locations: userInfo.locations || ''
+          });
+
+          // Setear filtros por defecto basados en el usuario
+          if (userInfo.deposit) {
+            setFilterDeposit(userInfo.deposit);
+            console.log(`🏢 Filtro de depósito seteado automáticamente: ${userInfo.deposit}`);
+          }
+
+          if (userInfo.locations) {
+            // Si tiene ubicaciones específicas, setear el filtro
+            setFilterLocation(userInfo.locations);
+            console.log(`📍 Filtro de ubicación seteado automáticamente: ${userInfo.locations}`);
+          }
+
+          console.log(`👤 Usuario logueado: ${userInfo.sessionUserName} (UID: ${userInfo.sessionUID}, Nivel: ${userInfo.sessionLevel})`);
+          console.log('✅ Datos del usuario cargados y filtros configurados');
+        } else {
+          console.warn('⚠️ Usuario no está logueado o datos incompletos');
+        }
       } else {
         console.warn('⚠️ No se pudieron cargar los datos del usuario:', response.statusMsg);
       }
@@ -430,18 +430,18 @@ export default function PickingPage() {
       try {
         // Llamar al endpoint real para procesar pickings seleccionados
         const response = await API.picking.processPickingSelection({
-          pickingRecnos: ['uO5JEfGh2gQHXUu1gHal'], // ID hardcodeado para pruebas
+          pickingRecnos: ['rs4TBZvqRLWZnEU5yaSO', 'uO5JEfGh2gQHXUu1gHal'], // ID hardcodeado para pruebas
           deposit: filterDeposit, // Enviar el filtro de depósito
           location: filterLocation // Enviar el filtro de ubicación
         });
-        
+
         console.log('Respuesta del endpoint /picking/process:', response);
         console.log('Filtros enviados - Depósito:', filterDeposit, 'Ubicación:', filterLocation);
-        
+
         if (response.status === 'success' && response.data?.id) {
           showNotification(`Se procesaron exitosamente ${selectedPickingsListos.length} picking(s)`, 'success');
           setSelectedPickingsListos([]);
-          
+
           // Redirigir a la página de items usando el ID del picking procesado
           navigate(`/picking/items?picking=${response.data.id}`);
         } else {
@@ -472,11 +472,12 @@ export default function PickingPage() {
       const matchesZona = filterZona === '' || item.zona === filterZona;
       const matchesPrioridad = filterPrioridad === '' || item.prioridad === filterPrioridad;
       const matchesDeposit = filterDeposit === '' || (item.deposit && item.deposit === filterDeposit);
-      
+
       // Filtro de ubicación simple - busca si el texto ingresado contiene la ubicación
       const matchesLocation = filterLocation === '' || (() => {
-        if (!item.location) return false;
+        if (!item.location) return false;        
         return filterLocation.toLowerCase().trim().includes(item.location.toLowerCase());
+
       })();
 
       return matchesSearch && matchesZona && matchesPrioridad && matchesDeposit && matchesLocation;
@@ -492,7 +493,7 @@ export default function PickingPage() {
       const matchesZona = filterZona === '' || item.zona === filterZona;
       const matchesPrioridad = filterPrioridad === '' || item.prioridad === filterPrioridad;
       const matchesDeposit = filterDeposit === '' || (item.deposit && item.deposit === filterDeposit);
-      
+
       // Filtro de ubicación simple - busca si el texto ingresado contiene la ubicación
       const matchesLocation = filterLocation === '' || (() => {
         if (!item.location) return false;
@@ -503,60 +504,60 @@ export default function PickingPage() {
     });
   }, [pickingsListos, searchTerm, filterZona, filterPrioridad, filterDeposit, filterLocation]);
 
-     // Componente de tarjeta de picking para "En Pickeo" (expansión única)
-   const PickingCardEnPickeo = ({ item }: any) => {
-     const isExpanded = expandedPickingsEnPickeo === item.id;
-     const getPrioridadVariant = (prioridad: string) => {
-       switch (prioridad) {
-         case 'Alta': return 'error';
-         case 'Media': return 'warning';
-         case 'Baja': return 'success';
-         default: return 'primary';
-       }
-     };
+  // Componente de tarjeta de picking para "En Pickeo" (expansión única)
+  const PickingCardEnPickeo = ({ item }: any) => {
+    const isExpanded = expandedPickingsEnPickeo === item.id;
+    const getPrioridadVariant = (prioridad: string) => {
+      switch (prioridad) {
+        case 'Alta': return 'error';
+        case 'Media': return 'warning';
+        case 'Baja': return 'success';
+        default: return 'primary';
+      }
+    };
 
-     return (
-       <MTSCard
-         variant="elevated"
-         padding="medium"
-         className={`transition-all duration-200 ${isExpanded ? 'ring-2 ring-blue-500' : ''} hover:shadow-lg`}
-       >
-         <MTSCardHeader>
-           <div className="flex justify-between items-start">
-             <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-               {item.numero}
-             </h3>
-             <MTSBadge variant={getPrioridadVariant(item.prioridad)} size="small">
-               {item.prioridad}
-             </MTSBadge>
-           </div>
-         </MTSCardHeader>
+    return (
+      <MTSCard
+        variant="elevated"
+        padding="medium"
+        className={`transition-all duration-200 ${isExpanded ? 'ring-2 ring-blue-500' : ''} hover:shadow-lg`}
+      >
+        <MTSCardHeader>
+          <div className="flex justify-between items-start">
+            <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
+              {item.numero}
+            </h3>
+            <MTSBadge variant={getPrioridadVariant(item.prioridad)} size="small">
+              {item.prioridad}
+            </MTSBadge>
+          </div>
+        </MTSCardHeader>
 
-         <MTSCardContent>
-           <div className="space-y-2">
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Cliente:</strong> {item.cliente}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Zona:</strong> {item.zona}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Fecha:</strong> {item.fecha}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Items:</strong> {item.items}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Depósito:</strong> {item.deposit}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Ubicación:</strong> {item.location}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Estado:</strong> {item.estado}
-             </p>
-           </div>
-         </MTSCardContent>
+        <MTSCardContent>
+          <div className="space-y-2">
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Cliente:</strong> {item.cliente}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Zona:</strong> {item.zona}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Fecha:</strong> {item.fecha}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Items:</strong> {item.items}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Depósito:</strong> {item.deposit}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Ubicación:</strong> {item.location}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Estado:</strong> {item.estado}
+            </p>
+          </div>
+        </MTSCardContent>
 
         <MTSCardActions>
           <MTSButton
@@ -572,60 +573,60 @@ export default function PickingPage() {
     );
   };
 
-     // Componente de tarjeta de picking para "Listos para Pickear" (selección múltiple)
-   const PickingCardListos = ({ item }: any) => {
-     const isSelected = selectedPickingsListos.includes(item.id);
-     const getPrioridadVariant = (prioridad: string) => {
-       switch (prioridad) {
-         case 'Alta': return 'error';
-         case 'Media': return 'warning';
-         case 'Baja': return 'success';
-         default: return 'primary';
-       }
-     };
+  // Componente de tarjeta de picking para "Listos para Pickear" (selección múltiple)
+  const PickingCardListos = ({ item }: any) => {
+    const isSelected = selectedPickingsListos.includes(item.id);
+    const getPrioridadVariant = (prioridad: string) => {
+      switch (prioridad) {
+        case 'Alta': return 'error';
+        case 'Media': return 'warning';
+        case 'Baja': return 'success';
+        default: return 'primary';
+      }
+    };
 
-     return (
-       <MTSCard
-         variant="elevated"
-         padding="medium"
-         className={`transition-all duration-200 ${isSelected ? 'ring-2 ring-green-500 bg-green-50' : ''}`}
-       >
-         <MTSCardHeader>
-           <div className="flex justify-between items-start">
-             <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-               {item.numero}
-             </h3>
-             <MTSBadge variant={getPrioridadVariant(item.prioridad)} size="small">
-               {item.prioridad}
-             </MTSBadge>
-           </div>
-         </MTSCardHeader>
+    return (
+      <MTSCard
+        variant="elevated"
+        padding="medium"
+        className={`transition-all duration-200 ${isSelected ? 'ring-2 ring-green-500 bg-green-50' : ''}`}
+      >
+        <MTSCardHeader>
+          <div className="flex justify-between items-start">
+            <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
+              {item.numero}
+            </h3>
+            <MTSBadge variant={getPrioridadVariant(item.prioridad)} size="small">
+              {item.prioridad}
+            </MTSBadge>
+          </div>
+        </MTSCardHeader>
 
-         <MTSCardContent>
-           <div className="space-y-2">
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Cliente:</strong> {item.cliente}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Zona:</strong> {item.zona}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Fecha:</strong> {item.fecha}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Items:</strong> {item.items}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Depósito:</strong> {item.deposit}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Ubicación:</strong> {item.location}
-             </p>
-             <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-               <strong>Estado:</strong> {item.estado}
-             </p>
-           </div>
-         </MTSCardContent>
+        <MTSCardContent>
+          <div className="space-y-2">
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Cliente:</strong> {item.cliente}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Zona:</strong> {item.zona}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Fecha:</strong> {item.fecha}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Items:</strong> {item.items}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Depósito:</strong> {item.deposit}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Ubicación:</strong> {item.location}
+            </p>
+            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+              <strong>Estado:</strong> {item.estado}
+            </p>
+          </div>
+        </MTSCardContent>
 
         <MTSCardActions>
           <div className="flex justify-center w-full">
@@ -677,7 +678,7 @@ export default function PickingPage() {
 
               {/* Dropdown de filtros */}
               <div className="ml-auto sm:ml-0">
-                <PickingFilters 
+                <PickingFilters
                   onLimpiarFiltros={handleLimpiarFiltros}
                   filterZona={filterZona}
                   filterPrioridad={filterPrioridad}
@@ -701,7 +702,7 @@ export default function PickingPage() {
       title="Picking"
       subtitle="Gestión de picking y preparación de pedidos"
     >
-             <div className={`space-y-6 max-h-screen overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 overflow-x-hidden ${selectedPickingsListos.length > 0 ? 'pb-24' : ''}`}>
+      <div className={`space-y-6 max-h-screen overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 overflow-x-hidden ${selectedPickingsListos.length > 0 ? 'pb-24' : ''}`}>
         {/* Filtros */}
         <FiltrosSection />
 
@@ -721,14 +722,14 @@ export default function PickingPage() {
             </p>
           </MTSCardHeader>
 
-                     <MTSCardContent>
-             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
-               {filteredPickingsEnPickeo.map((item) => (
-                 <div key={item.id} className="w-full">
-                   <PickingCardEnPickeo item={item} />
-                 </div>
-               ))}
-             </div>
+          <MTSCardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+              {filteredPickingsEnPickeo.map((item) => (
+                <div key={item.id} className="w-full">
+                  <PickingCardEnPickeo item={item} />
+                </div>
+              ))}
+            </div>
 
             {filteredPickingsEnPickeo.length === 0 && (
               <div className="text-center py-8">
@@ -756,14 +757,14 @@ export default function PickingPage() {
             </p>
           </MTSCardHeader>
 
-                     <MTSCardContent>
-             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
-               {filteredPickingsListos.map((item) => (
-                 <div key={item.id} className="w-full">
-                   <PickingCardListos item={item} />
-                 </div>
-               ))}
-             </div>
+          <MTSCardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+              {filteredPickingsListos.map((item) => (
+                <div key={item.id} className="w-full">
+                  <PickingCardListos item={item} />
+                </div>
+              ))}
+            </div>
 
             {filteredPickingsListos.length === 0 && (
               <div className="text-center py-8">
@@ -792,15 +793,15 @@ export default function PickingPage() {
                 >
                   Deseleccionar Todo
                 </MTSButton>
-                                 <MTSButton
-                   variant="primary"
-                   size="small"
-                   loading={isProcessing}
-                   disabled={isProcessing}
-                   onClick={handleProcesarSeleccionados}
-                 >
-                   {isProcessing ? 'Procesando...' : 'Procesar Seleccionados'}
-                 </MTSButton>
+                <MTSButton
+                  variant="primary"
+                  size="small"
+                  loading={isProcessing}
+                  disabled={isProcessing}
+                  onClick={handleProcesarSeleccionados}
+                >
+                  {isProcessing ? 'Procesando...' : 'Procesar Seleccionados'}
+                </MTSButton>
               </div>
             </div>
           </div>

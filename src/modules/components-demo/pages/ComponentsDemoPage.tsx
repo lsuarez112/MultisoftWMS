@@ -14,6 +14,7 @@ import {
   AppLayout
 } from '@/components';
 import { useTheme } from '@/theme/ThemeContext';
+import LoginButtonTest from '@/components/LoginButtonTest/LoginButtonTest';
 
 export default function ComponentsDemoPage() {
   const { theme, setThemeByName } = useTheme();
@@ -42,7 +43,6 @@ export default function ComponentsDemoPage() {
     <AppLayout
       title="Demostración de Componentes"
       subtitle="Catálogo de componentes MTS"
-      showBackButton
     >
       <h1 
         className="text-3xl font-bold mb-8"
@@ -336,6 +336,18 @@ export default function ComponentsDemoPage() {
                   </MTSCardActions>
                 </MTSCard>
               </div>
+            </MTSCardContent>
+          </MTSCard>
+        </div>
+
+        {/* Prueba de Autenticación */}
+        <div className="mb-8">
+          <MTSCard variant="elevated" padding="medium">
+            <MTSCardHeader>
+              <h3 className="text-lg font-semibold">Prueba de Autenticación</h3>
+            </MTSCardHeader>
+            <MTSCardContent>
+              <LoginButtonTest />
             </MTSCardContent>
           </MTSCard>
         </div>
