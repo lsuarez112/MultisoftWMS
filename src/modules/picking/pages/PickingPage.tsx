@@ -336,6 +336,14 @@ export default function PickingPage() {
   } | null>(null);
   const [loadingUser, setLoadingUser] = useState(false);
 
+  // Estados para depósitos
+  const [depositos, setDepositos] = useState<any[]>([]);
+  const [loadingDepositos, setLoadingDepositos] = useState(false);
+
+  // Estados para datos de picking
+  const [pickingData, setPickingData] = useState<any[]>([]);
+  const [loadingPickingData, setLoadingPickingData] = useState(false);
+
   // Estados para filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
   const [filterZona, setFilterZona] = useState('');
@@ -358,6 +366,25 @@ export default function PickingPage() {
   useEffect(() => {
     cargarDatosUsuario();
   }, []);
+
+  // Llamar al endpoint /picking/data cuando cambien los filtros
+  useEffect(() => {
+    // Solo llamar si ya se cargaron los datos del usuario y depósitos
+    if (userData && depositos.length > 0) {
+      llamarEndpointPickingData();
+    }
+  }, [filterDeposit, filterLocation]); // Removemos userData y depositos del array de dependencias
+
+  // Mostrar en consola cuando se completan todos los pasos
+  useEffect(() => {
+    if (userData && depositos.length > 0 && !loadingUser && !loadingDepositos) {
+      console.log('🎉 Todos los pasos de carga completados:');
+      console.log('✅ Usuario logueado:', userData);
+      console.log('✅ Depósitos cargados:', depositos.length);
+      console.log('✅ Filtros configurados - Depósito:', filterDeposit, 'Ubicación:', filterLocation);
+      console.log('🔄 Llamando a /picking/data...');
+    }
+  }, [userData, depositos, loadingUser, loadingDepositos, filterDeposit, filterLocation]);
 
   // Función para cargar datos del usuario desde /auth/me
   const cargarDatosUsuario = async () => {
@@ -390,6 +417,9 @@ export default function PickingPage() {
 
           console.log(`👤 Usuario logueado: ${userInfo.sessionUserName} (UID: ${userInfo.sessionUID}, Nivel: ${userInfo.sessionLevel})`);
           console.log('✅ Datos del usuario cargados y filtros configurados');
+          
+          // Cargar depósitos después de obtener datos del usuario
+          await cargarDepositos();
         } else {
           console.warn('⚠️ Usuario no está logueado o datos incompletos');
         }
@@ -403,6 +433,101 @@ export default function PickingPage() {
       setLoadingUser(false);
     }
   };
+
+  // Función para cargar depósitos desde /config/depositos
+  const cargarDepositos = async () => {
+    setLoadingDepositos(true);
+    try {
+      console.log('🔄 Cargando depósitos desde /config/depositos...');
+      const response = await API.settings.getDepositos();
+
+      console.log('📊 Respuesta de /config/depositos:', response);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        const depositosData = response.data?.deposits || [];
+        setDepositos(depositosData);
+        console.log(`🏢 ${depositosData.length} depósitos cargados exitosamente`);
+        
+        // Si no hay filtro de depósito seteado, usar el primero disponible
+        if (!filterDeposit && depositosData.length > 0) {
+          const primerDeposito = depositosData[0];
+          setFilterDeposit(primerDeposito.id);
+          console.log(`🏢 Filtro de depósito seteado al primero disponible: ${primerDeposito.id}`);
+        }
+      } else {
+        console.warn('⚠️ No se pudieron cargar los depósitos:', response.statusMsg);
+      }
+    } catch (error) {
+      console.error('❌ Error cargando depósitos:', error);
+      showNotification('Error al cargar los depósitos', 'error');
+    } finally {
+      setLoadingDepositos(false);
+    }
+  };
+
+  // Función para llamar al endpoint /picking/data
+  const llamarEndpointPickingData = async () => {
+    setLoadingPickingData(true);
+    try {
+      const params: any = {};
+      
+      // Agregar parámetros solo si son distintos de blanco
+      if (filterDeposit && filterDeposit.trim() !== '') {
+        params.deposit = filterDeposit;
+      }
+      if (filterLocation && filterLocation.trim() !== '') {
+        params.location = filterLocation;
+      }
+      
+      console.log('🔄 Llamando al endpoint /picking/data con parámetros:', params);
+      
+      const response = await API.picking.getPickingData(params);
+      
+      console.log('📊 Respuesta del endpoint /picking/data:', response);
+      
+      // Por ahora solo imprimimos en consola, pero aquí procesaríamos los datos reales
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        console.log('✅ Datos de picking obtenidos exitosamente');
+        // TODO: Procesar response.data y actualizar el estado
+      }
+      
+    } catch (error) {
+      console.error('❌ Error llamando al endpoint /picking/data:', error);
+    } finally {
+      setLoadingPickingData(false);
+    }
+  };
+
+  // Componente de tarjeta de loader para mostrar mientras se cargan los datos
+  const PickingCardLoader = () => (
+    <MTSCard
+      variant="elevated"
+      padding="medium"
+      className="animate-pulse"
+    >
+      <MTSCardHeader>
+        <div className="flex justify-between items-start">
+          <div className="h-6 bg-gray-200 rounded w-24"></div>
+          <div className="h-5 bg-gray-200 rounded w-16"></div>
+        </div>
+      </MTSCardHeader>
+
+      <MTSCardContent>
+        <div className="space-y-2">
+          {[...Array(6)].map((_, index) => (
+            <div key={index} className="flex items-center space-x-2">
+              <div className="h-4 bg-gray-200 rounded w-16"></div>
+              <div className="h-4 bg-gray-200 rounded flex-1"></div>
+            </div>
+          ))}
+        </div>
+      </MTSCardContent>
+
+      <MTSCardActions>
+        <div className="h-8 bg-gray-200 rounded w-full"></div>
+      </MTSCardActions>
+    </MTSCard>
+  );
 
   // Función para manejar selección de tarjetas en "Listos para Pickear" (múltiple)
   const handleCardSelectionListos = (id: number) => {
@@ -460,6 +585,9 @@ export default function PickingPage() {
   const handleSearch = (searchTerm: string) => {
     setSearchTerm(searchTerm);
     console.log('Buscando:', searchTerm);
+    
+    // No es necesario llamar al endpoint aquí, ya que los filtros se aplican automáticamente
+    // a través del useMemo que filtra los datos dummy
   };
 
   // Función para filtrar datos usando useMemo para optimización
@@ -676,6 +804,13 @@ export default function PickingPage() {
                 </MTSBadge>
               )}
 
+              {/* Indicador de filtros aplicándose */}
+              {loadingPickingData && (
+                <MTSBadge variant="warning" size="small" rounded className="mr-2">
+                  Aplicando filtros...
+                </MTSBadge>
+              )}
+
               {/* Dropdown de filtros */}
               <div className="ml-auto sm:ml-0">
                 <PickingFilters
@@ -702,9 +837,63 @@ export default function PickingPage() {
       title="Picking"
       subtitle="Gestión de picking y preparación de pedidos"
     >
+      {/* Indicador de estado general */}
+      {(loadingUser || loadingDepositos) && (
+        <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="flex items-center space-x-3">
+            <div className="flex-shrink-0">
+              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+            </div>
+            <div className="flex-1">
+              <p className="text-sm text-blue-800">
+                {loadingUser ? 'Inicializando sesión...' : 'Cargando configuración del sistema...'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className={`space-y-6 max-h-screen overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 overflow-x-hidden ${selectedPickingsListos.length > 0 ? 'pb-24' : ''}`}>
         {/* Filtros */}
         <FiltrosSection />
+
+        {/* Indicador de estado de carga */}
+        {(loadingUser || loadingDepositos || loadingPickingData) && (
+          <MTSCard variant="elevated" padding="medium" className="mb-6">
+            <MTSCardContent>
+              <div className="flex items-center space-x-4">
+                <div className="flex-shrink-0">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-medium text-gray-900">Cargando datos del sistema...</h3>
+                  <div className="mt-2 space-y-1">
+                    <div className={`flex items-center space-x-2 ${userData ? 'text-green-600' : 'text-gray-400'}`}>
+                      <span className="text-xs">✓</span>
+                      <span className="text-xs">1. Validación de usuario logueado</span>
+                    </div>
+                    <div className={`flex items-center space-x-2 ${userData ? 'text-green-600' : 'text-gray-400'}`}>
+                      <span className="text-xs">✓</span>
+                      <span className="text-xs">2. Obtención de información del usuario</span>
+                    </div>
+                    <div className={`flex items-center space-x-2 ${depositos.length > 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                      <span className="text-xs">✓</span>
+                      <span className="text-xs">3. Obtención de depósitos</span>
+                    </div>
+                    <div className={`flex items-center space-x-2 ${userData && depositos.length > 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                      <span className="text-xs">✓</span>
+                      <span className="text-xs">4. Configuración de filtros</span>
+                    </div>
+                    <div className={`flex items-center space-x-2 ${loadingPickingData ? 'text-blue-600' : userData && depositos.length > 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                      <span className="text-xs">{loadingPickingData ? '🔄' : '✓'}</span>
+                      <span className="text-xs">5. Obtención de datos de picking</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </MTSCardContent>
+          </MTSCard>
+        )}
 
         {/* Sección: Pickings en estado de Pickeo */}
         <MTSCard variant="elevated" padding="large">
@@ -714,24 +903,39 @@ export default function PickingPage() {
                 🚀 Pickings en estado de Pickeo
               </h2>
               <MTSBadge variant="primary" size="small" rounded>
-                {filteredPickingsEnPickeo.length} pickings
+                {loadingUser || loadingDepositos ? '...' : filteredPickingsEnPickeo.length} pickings
               </MTSBadge>
             </div>
             <p className="text-sm text-gray-600 mt-2">
-              Haz clic en una tarjeta para expandirla. Solo se puede abrir una a la vez.
+              {loadingUser || loadingDepositos 
+                ? 'Cargando datos...' 
+                : 'Haz clic en una tarjeta para expandirla. Solo se puede abrir una a la vez.'
+              }
             </p>
           </MTSCardHeader>
 
           <MTSCardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
-              {filteredPickingsEnPickeo.map((item) => (
-                <div key={item.id} className="w-full">
-                  <PickingCardEnPickeo item={item} />
-                </div>
-              ))}
-            </div>
+            {loadingUser || loadingDepositos ? (
+              // Mostrar loaders mientras se cargan los datos
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+                {[...Array(8)].map((_, index) => (
+                  <div key={index} className="w-full">
+                    <PickingCardLoader />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              // Mostrar datos reales cuando estén cargados
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+                {filteredPickingsEnPickeo.map((item) => (
+                  <div key={item.id} className="w-full">
+                    <PickingCardEnPickeo item={item} />
+                  </div>
+                ))}
+              </div>
+            )}
 
-            {filteredPickingsEnPickeo.length === 0 && (
+            {!loadingUser && !loadingDepositos && filteredPickingsEnPickeo.length === 0 && (
               <div className="text-center py-8">
                 <p className="text-gray-500">
                   No se encontraron pickings en estado de pickeo con los filtros aplicados
@@ -749,24 +953,39 @@ export default function PickingPage() {
                 ✅ Listos para Pickear
               </h2>
               <MTSBadge variant="success" size="small" rounded>
-                {filteredPickingsListos.length} pickings
+                {loadingUser || loadingDepositos ? '...' : filteredPickingsListos.length} pickings
               </MTSBadge>
             </div>
             <p className="text-sm text-gray-600 mt-2">
-              Selecciona múltiples tarjetas usando los checkboxes para procesarlas juntas.
+              {loadingUser || loadingDepositos 
+                ? 'Cargando datos...' 
+                : 'Selecciona múltiples tarjetas usando los checkboxes para procesarlas juntas.'
+              }
             </p>
           </MTSCardHeader>
 
           <MTSCardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
-              {filteredPickingsListos.map((item) => (
-                <div key={item.id} className="w-full">
-                  <PickingCardListos item={item} />
-                </div>
-              ))}
-            </div>
+            {loadingUser || loadingDepositos ? (
+              // Mostrar loaders mientras se cargan los datos
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+                {[...Array(8)].map((_, index) => (
+                  <div key={index} className="w-full">
+                    <PickingCardLoader />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              // Mostrar datos reales cuando estén cargados
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+                {filteredPickingsListos.map((item) => (
+                  <div key={item.id} className="w-full">
+                    <PickingCardListos item={item} />
+                  </div>
+                ))}
+              </div>
+            )}
 
-            {filteredPickingsListos.length === 0 && (
+            {!loadingUser && !loadingDepositos && filteredPickingsListos.length === 0 && (
               <div className="text-center py-8">
                 <p className="text-gray-500">
                   No se encontraron pickings listos con los filtros aplicados

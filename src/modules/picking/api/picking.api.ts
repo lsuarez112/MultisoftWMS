@@ -32,11 +32,23 @@ export interface ProcessPickingResponse {
 
 export const PickingAPI = {
 
-    getPickingData(params: { recnos?: string } = {}) {
+    getPickingData(params: { 
+        recnos?: string;
+        deposit?: string;
+        location?: string;
+    } = {}) {
         const searchParams = new URLSearchParams();
         
         if (params.recnos) {
             searchParams.append('recnos', params.recnos);
+        }
+        
+        if (params.deposit) {
+            searchParams.append('deposit', params.deposit);
+        }
+        
+        if (params.location) {
+            searchParams.append('location', params.location);
         }
         
         const queryString = searchParams.toString();

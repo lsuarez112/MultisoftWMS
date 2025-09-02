@@ -19,7 +19,7 @@ export type LoginResponse = {
   statusMsg?: string;
   remember?: boolean;
   token?: string;
-  user?: { id: string; name: string; role: string };
+  user?: string;
 };
 
 export type ValidateLoginPayload = { user: string; token: string };
@@ -27,7 +27,7 @@ export type ValidateLoginResponse = {
   status: 'OK' | 'SUCCESS' | 'UNAUTHENTICATED' | string;
   statusMsg?: string;
   token?: string;
-  user?: { id: string; name: string; role: string };
+  user?: string;
 };
 
 export type LogoutPayload = { user: string; token: string };
@@ -63,32 +63,22 @@ export const AuthAPI = {
     return http.get<MeResponse>('/auth/me');
   },
   validateLogin() {
-    console.log('🔍 AuthAPI.validateLogin - Iniciando validación');
-    
     // Obtener las credenciales guardadas en localStorage
     const storedToken = localStorage.getItem('auth_token') || '';
-    const storedUserStr = localStorage.getItem('auth_user') || '';
+    const storedUser = localStorage.getItem('auth_user') || '';
     const remember = localStorage.getItem('auth_remember');
 
-    console.log('📊 Datos obtenidos:', { 
-      token: !!storedToken, 
-      userStr: storedUserStr, 
-      remember 
-    });
-
     // Solo validar si hay sesión recordada
-    if (!storedToken || !storedUserStr || remember !== 'true') {
-      console.log('❌ No hay sesión recordada válida');
+    if (!storedToken || !storedUser || remember !== 'true') {
       return Promise.reject(new Error('No hay sesión recordada'));
     }
 
     // Ahora user es un string directo, no un JSON
     const payload: ValidateLoginPayload = {
-      user: storedUserStr, // Usar directamente el string
+      user: storedUser, // Usar directamente el string
       token: storedToken
     };
 
-    console.log('📤 Payload para validación:', { user: payload.user, token: !!payload.token });
     return http.post<ValidateLoginResponse>('/auth/validate', payload);
   },
   logout(payload: LogoutPayload) {

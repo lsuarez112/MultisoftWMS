@@ -1,5 +1,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { Dropdown } from '../Dropdown';
+import { API } from '@/lib/api';
+import type { Deposito } from '@/modules/settings/api/settings.api';
 
 interface PickingFiltersProps {
   onFilterChange?: (filters: any) => void;
@@ -32,6 +34,36 @@ export const PickingFilters: React.FC<PickingFiltersProps> = ({
   const [localFilterDeposit, setLocalFilterDeposit] = useState(filterDeposit);
   const [localFilterLocation, setLocalFilterLocation] = useState(filterLocation);
 
+  // Estado para almacenar los depósitos obtenidos del endpoint
+  const [deposits, setDeposits] = useState<Deposito[]>([]);
+  const [loadingDeposits, setLoadingDeposits] = useState(false);
+
+  // Función para obtener los depósitos desde el endpoint
+  const fetchDeposits = useCallback(async () => {
+    setLoadingDeposits(true);
+    try {
+      const response = await API.settings.getDepositos();
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+                 // Filtrar solo los depósitos habilitados y que se muestren en web
+         const enabledDeposits = response.data.deposits.filter(
+           (deposit: Deposito) => deposit.enabled && deposit.showOnWeb
+         );
+        setDeposits(enabledDeposits);
+      } else {
+        console.error('Error al obtener depósitos:', response.statusMsg);
+      }
+    } catch (error) {
+      console.error('Error al obtener depósitos:', error);
+    } finally {
+      setLoadingDeposits(false);
+    }
+  }, []);
+
+  // Cargar depósitos cuando se monta el componente
+  useEffect(() => {
+    fetchDeposits();
+  }, [fetchDeposits]);
+
   // Sincronizar estados locales cuando cambien los filtros externos
   useEffect(() => {
     setLocalFilterZona(filterZona);
@@ -44,7 +76,9 @@ export const PickingFilters: React.FC<PickingFiltersProps> = ({
   const handleAplicarFiltros = useCallback(() => {
     onFilterZonaChange(localFilterZona);
     onFilterPrioridadChange(localFilterPrioridad);
-    onFilterDepositChange(localFilterDeposit);
+    // Si no hay depósito seleccionado, enviar "000" por defecto
+    const depositValue = localFilterDeposit || '000';
+    onFilterDepositChange(depositValue);
     onFilterLocationChange(localFilterLocation);
   }, [
     localFilterZona,
@@ -65,7 +99,8 @@ export const PickingFilters: React.FC<PickingFiltersProps> = ({
     setLocalFilterLocation('');
     onFilterZonaChange('');
     onFilterPrioridadChange('');
-    onFilterDepositChange('');
+    // Al limpiar filtros, enviar "000" como depósito por defecto
+    onFilterDepositChange('000');
     onFilterLocationChange('');
     onLimpiarFiltros?.();
   };
@@ -110,12 +145,20 @@ export const PickingFilters: React.FC<PickingFiltersProps> = ({
             value={localFilterDeposit}
             onChange={(e) => setLocalFilterDeposit(e.target.value)}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={loadingDeposits}
           >
-            <option value="">Todos los depósitos</option>
-            <option value="001">001 - Depósito Principal</option>
-            <option value="002">002 - Depósito Secundario</option>
-            <option value="003">003 - Depósito Terciario</option>
+            <option value="">
+              {loadingDeposits ? 'Cargando depósitos...' : 'Todos los depósitos'}
+            </option>
+            {deposits.map((deposit) => (
+              <option key={deposit.id} value={deposit.id}>
+                {deposit.id} - {deposit.description}
+              </option>
+            ))}
           </select>
+          {loadingDeposits && (
+            <p className="text-xs text-gray-500 mt-1">Cargando opciones de depósitos...</p>
+          )}
         </div>
 
         {/* Filtro de Ubicación */}

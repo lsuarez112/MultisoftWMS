@@ -43,51 +43,37 @@ export default function LoginPage() {
 
   // Validar sesión recordada al cargar la página
   useEffect(() => {
-    console.log('🔍 useEffect - Validando sesión recordada');
-    
     const checkRememberedSession = async () => {
       try {
-        console.log('📋 Verificando datos en localStorage...');
         // Obtener datos del localStorage
         const token = localStorage.getItem('auth_token');
         const userStr = localStorage.getItem('auth_user');
         const remember = localStorage.getItem('auth_remember');
 
-        console.log('📊 Datos encontrados:', { token: !!token, userStr: !!userStr, remember });
-
         if (token && userStr && remember === 'true') {
-          console.log('✅ Datos completos encontrados, validando con backend...');
           // Llamar directamente al endpoint de validación
           const response = await AuthAPI.validateLogin();
-          console.log('🌐 Respuesta del backend:', response);
           
-          if (response.status === 'OK' && response.token && response.user) {
-            console.log('✅ Sesión válida, guardando y redirigiendo...');
-            // Sesión válida - guardar y redirigir
-            authService.setAuth(response.token, response.user, true);
+          if (response.status === 'OK') {
+            // Sesión válida - redirigir directamente
             showNotification('Sesión recordada', 'success');
             setTimeout(() => {
-              console.log('🚀 Redirigiendo al dashboard...');
               navigate('/');
             }, 1500);
           } else {
-            console.log('❌ Sesión inválida, limpiando datos...');
             // Sesión inválida - limpiar
             localStorage.removeItem('auth_token');
             localStorage.removeItem('auth_user');
             localStorage.removeItem('auth_remember');
           }
-        } else {
-          console.log('❌ Datos incompletos o no hay sesión recordada');
         }
       } catch (error) {
-        console.error('💥 Error checking remembered session:', error);
+        console.error('Error checking remembered session:', error);
         // Limpiar en caso de error
         localStorage.removeItem('auth_token');
         localStorage.removeItem('auth_user');
         localStorage.removeItem('auth_remember');
       } finally {
-        console.log('🏁 Finalizando validación de sesión');
         setIsValidatingSession(false);
       }
     };
@@ -97,13 +83,9 @@ export default function LoginPage() {
     const userStr = localStorage.getItem('auth_user');
     const remember = localStorage.getItem('auth_remember');
 
-    console.log('🔍 Datos iniciales:', { token: !!token, userStr: !!userStr, remember });
-
     if (token && userStr && remember === 'true') {
-      console.log('🔄 Iniciando validación de sesión recordada...');
       checkRememberedSession();
     } else {
-      console.log('⏭️ No hay datos de sesión, saltando validación');
       setIsValidatingSession(false);
     }
   }, []); // Sin dependencias para evitar loops
@@ -132,18 +114,14 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('🔐 Iniciando proceso de login...');
     
     if (validateForm()) {
       setIsLoading(true);
       try {
-        console.log('📡 Paso 1: Inicializando autenticación...');
         // Paso 1: Inicializar autenticación para obtener nonce
         const initResponse = await AuthAPI.init();
-        console.log('📡 Respuesta init:', initResponse);
 
         if (initResponse.status === 'OK') {
-          console.log('📡 Paso 2: Realizando login...');
           // Paso 2: Realizar login con las credenciales
           const loginPayload: LoginPayload = {
             user: formData.username,
@@ -152,15 +130,11 @@ export default function LoginPage() {
             remember: rememberMe
           };
 
-          console.log('📤 Payload de login:', { user: loginPayload.user, remember: loginPayload.remember });
           const loginResponse = await AuthAPI.login(loginPayload);
-          console.log('📡 Respuesta login:', loginResponse);
           
           if (loginResponse.status === 'OK') {
-            console.log('✅ Login exitoso!');
             // Login exitoso
             if (loginResponse.token && loginResponse.user) {
-              console.log('💾 Guardando datos de autenticación...');
               // Usar el hook de autenticación para guardar los datos
               login(loginResponse.token, loginResponse.user, rememberMe);
             }
@@ -170,11 +144,9 @@ export default function LoginPage() {
 
             // Esperar 1.5 segundos antes de redirigir para que se vea la notificación
             setTimeout(() => {
-              console.log('🚀 Redirigiendo después de login exitoso...');
               navigate('/');
             }, 1500);
           } else {
-            console.log('❌ Error en login:', loginResponse);
             // Error en el login
             setErrors({
               username: 'Credenciales inválidas',
@@ -182,7 +154,6 @@ export default function LoginPage() {
             });
           }
         } else {
-          console.log('❌ Error en inicialización:', initResponse);
           // Error en la inicialización
           setErrors({
             username: 'Error de conexión',
@@ -190,7 +161,7 @@ export default function LoginPage() {
           });
         }
       } catch (error) {
-        console.error('💥 Error durante el login:', error);
+        console.error('Error durante el login:', error);
         setErrors({
           username: 'Error de conexión',
           password: 'Error de conexión'

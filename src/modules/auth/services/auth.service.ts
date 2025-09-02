@@ -1,14 +1,8 @@
 import { AuthAPI } from '../api/auth.api';
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  role: string;
-}
-
 export interface AuthState {
   token: string | null;
-  user: AuthUser | null;
+  user: string | null;
   isAuthenticated: boolean;
 }
 
@@ -35,12 +29,11 @@ class AuthService {
     // Solo cargar desde localStorage si existe (remember me)
     // PERO NO marcar como autenticado hasta validar con el backend
     const token = localStorage.getItem('auth_token');
-    const userStr = localStorage.getItem('auth_user');
+    const user = localStorage.getItem('auth_user');
     const remember = localStorage.getItem('auth_remember');
 
-    if (token && userStr && remember === 'true') {
+    if (token && user && remember === 'true') {
       // Crear un objeto user básico con el nombre
-      const user = { id: '', name: userStr, role: '' };
       this.authState = {
         token,
         user,
@@ -49,8 +42,7 @@ class AuthService {
     }
   }
 
-  public setAuth(token: string, user: AuthUser, remember: boolean = false): void {
-    console.log('🔧 AuthService.setAuth llamado:', { user: user.name, remember });
+  public setAuth(token: string, user: string, remember: boolean = false): void {
     
     this.authState = {
       token,
@@ -59,18 +51,15 @@ class AuthService {
     };
 
     if (remember) {
-      console.log('💾 Guardando en localStorage (remember=true)');
       localStorage.setItem('auth_token', token);
-      localStorage.setItem('auth_user', user.name);
+      localStorage.setItem('auth_user', user);
       localStorage.setItem('auth_remember', 'true');
     } else {
-      console.log('💾 Guardando en sessionStorage (remember=false)');
       // Si no se marca recordar, solo guardar en sessionStorage
       sessionStorage.setItem('auth_token', token);
-      sessionStorage.setItem('auth_user', user.name);
+      sessionStorage.setItem('auth_user', user);
     }
     
-    console.log('✅ AuthService.setAuth completado');
   }
 
   public getAuth(): AuthState {
@@ -81,7 +70,7 @@ class AuthService {
     return this.authState.token;
   }
 
-  public getUser(): AuthUser | null {
+  public getUser(): string | null {
     return this.authState.user;
   }
 
@@ -94,7 +83,7 @@ class AuthService {
     if (this.authState.token && this.authState.user) {
       try {
         await AuthAPI.logout({
-          user: this.authState.user.name,
+          user: this.authState.user,
           token: this.authState.token
         });
       } catch (error) {
@@ -117,13 +106,13 @@ class AuthService {
     sessionStorage.removeItem('auth_user');
   }
 
-  public updateUser(user: AuthUser): void {
+  public updateUser(user: string): void {
     this.authState.user = user;
 
     // Actualizar en localStorage si existe
     const token = this.getToken();
     if (token && localStorage.getItem('auth_token')) {
-      localStorage.setItem('auth_user', user.name);
+      localStorage.setItem('auth_user', user);
     }
   }
 
