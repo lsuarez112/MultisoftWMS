@@ -10,9 +10,9 @@ export function TitleButton() {
     const handleClick = async () => {
         try {
             const saludo = await getSaludo();
-            console.log("🔗 Saludo recibido:", saludo);
+            // Saludo recibido exitosamente
         } catch (error) {
-            console.error("❌ Error al obtener saludo:", error);
+            // Error al obtener saludo
         }
     };
 

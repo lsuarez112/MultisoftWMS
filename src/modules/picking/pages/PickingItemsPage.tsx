@@ -1,107 +1,22 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTheme } from '@/theme/ThemeContext';
-import { 
-  MTSCard, 
-  MTSCardHeader, 
-  MTSCardContent, 
-  MTSButton, 
+import {
+  MTSCard,
+  MTSCardContent,
+  MTSButton,
   MTSBadge,
   AppLayout,
   MTSIcon
 } from '@/components';
 import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
+import { PickingDataProcessor } from '@/modules/picking/api/picking.api';
+import { ItemCardLoader, ItemCard, type OrderItem } from '@/modules/picking/components';
 import BarcodeScanner from 'react-qr-barcode-scanner';
 
-// Datos dummy para los items
-const dummyItems = [
-  {
-    id: 1,
-    codigo: 'PROD-001',
-    nombre: 'Laptop HP Pavilion 15"',
-    descripcion: 'Laptop HP Pavilion 15.6" Intel Core i5 8GB RAM 256GB SSD',
-    cantidad: 2,
-    cantidadPicked: 1,
-    precioUnitario: 899.99,
-    ubicacion: 'A-01-02-03',
-    estado: 'En Proceso',
-    categoria: 'Electrónicos',
-    peso: '2.5 kg',
-    dimensiones: '35 x 24 x 2 cm'
-  },
-  {
-    id: 2,
-    codigo: 'PROD-002',
-    nombre: 'Mouse Inalámbrico Logitech',
-    descripcion: 'Mouse inalámbrico Logitech M185 con receptor USB',
-    cantidad: 5,
-    cantidadPicked: 5,
-    precioUnitario: 25.99,
-    ubicacion: 'B-02-01-05',
-    estado: 'Completado',
-    categoria: 'Accesorios',
-    peso: '0.1 kg',
-    dimensiones: '10 x 6 x 3 cm'
-  },
-  {
-    id: 3,
-    codigo: 'PROD-003',
-    nombre: 'Teclado Mecánico RGB',
-    descripcion: 'Teclado mecánico gaming con switches Cherry MX Red y RGB',
-    cantidad: 1,
-    cantidadPicked: 0,
-    precioUnitario: 149.99,
-    ubicacion: 'C-03-02-01',
-    estado: 'Pendiente',
-    categoria: 'Accesorios',
-    peso: '1.2 kg',
-    dimensiones: '44 x 13 x 3 cm'
-  },
-  {
-    id: 4,
-    codigo: 'PROD-004',
-    nombre: 'Monitor 24" Full HD',
-    descripcion: 'Monitor LED 24" Full HD 1920x1080 con HDMI y VGA',
-    cantidad: 3,
-    cantidadPicked: 2,
-    precioUnitario: 199.99,
-    ubicacion: 'A-01-03-04',
-    estado: 'En Proceso',
-    categoria: 'Monitores',
-    peso: '3.8 kg',
-    dimensiones: '54 x 32 x 20 cm'
-  },
-  {
-    id: 5,
-    codigo: 'PROD-005',
-    nombre: 'Cable HDMI 2.0',
-    descripcion: 'Cable HDMI 2.0 de alta velocidad 4K 60Hz 2 metros',
-    cantidad: 10,
-    cantidadPicked: 10,
-    precioUnitario: 12.99,
-    ubicacion: 'D-04-01-02',
-    estado: 'Completado',
-    categoria: 'Cables',
-    peso: '0.05 kg',
-    dimensiones: '2 m x 1 cm'
-  }
-];
-
-interface OrderItem {
-  id: number;
-  codigo: string;
-  nombre: string;
-  descripcion: string;
-  cantidad: number;
-  cantidadPicked: number;
-  precioUnitario: number;
-  ubicacion: string;
-  estado: string;
-  categoria: string;
-  peso: string;
-  dimensiones: string;
-}
+// Estado inicial vacío para los items
+const initialItems: OrderItem[] = [];
 
 interface OrderInfo {
   numero: string;
@@ -114,76 +29,124 @@ interface OrderInfo {
 
 export default function PickingItemsPage() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { theme } = useTheme();
   const { showNotification, NotificationComponent } = useNotification();
-  
+
   // Estados
-  const [items, setItems] = useState<OrderItem[]>([]);
+  const [items, setItems] = useState<OrderItem[]>(initialItems);
   const [orderInfo, setOrderInfo] = useState<OrderInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<OrderItem | null>(null);
   const [showModal, setShowModal] = useState(false);
-  
+
   // Estados para el escáner de códigos QR/barras
-  const [scannedData, setScannedData] = useState<string>('');
   const [showScanner, setShowScanner] = useState(false);
   const [scannerError, setScannerError] = useState<string>('');
-  const [cameraPermission, setCameraPermission] = useState<boolean>(false);
 
   // Obtener parámetros de la URL
   const pickingId = searchParams.get('picking');
   const documentos = searchParams.get('documentos');
 
-  useEffect(() => {
-    cargarDatos();
-  }, [pickingId, documentos]);
+  // Estados para el flujo de carga de datos
+  const [showItemLoaders, setShowItemLoaders] = useState(true);
 
-  const cargarDatos = async () => {
-    setLoading(true);
+  // Estados para ordenamiento
+  const [sortField, setSortField] = useState<'ubicacion' | 'codigo' | 'cantidad' | 'estado' | 'deposito' | 'marca'>('ubicacion');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  // useEffect: Cargar datos de picking cuando el componente se monta
+  useEffect(() => {
+    if (pickingId) {
+      cargarDatosPicking();
+    }
+  }, [pickingId]);
+
+
+
+    // Función para cargar datos de picking
+  const cargarDatosPicking = async () => {
+    setShowItemLoaders(true);
     try {
-      // Preparar parámetros para el API
-      const apiParams: any = {};
+      let apiParams: any = {};
       
       if (pickingId) {
-        apiParams.recnos = pickingId;
-        console.log(`🔄 Ingresó a la página de items con el ID de picking seleccionado: ${pickingId}`);
-        console.log(`📡 Se va a hacer GET a /picking/data con el parámetro: recnos=${pickingId}`);
-        console.log(`⏳ API call comentado - esperando que el backend esté listo`);
-      } else {
-        console.log(`🔄 Ingresó a la página de items sin ID de picking`);
-        console.log(`📡 Se va a hacer GET a /picking/data sin parámetros (retorna todos los pickings y documentos posibles)`);
-        console.log(`⏳ API call comentado - esperando que el backend esté listo`);
+        // Separar prefix y number del formato "7-00000001"
+        const [prefix, number] = pickingId.split('-');
+        
+        if (prefix && number) {
+          apiParams.prefix = prefix;
+          apiParams.number = number;
+        }
       }
       
-      // TODO: Descomentar cuando el backend esté listo
-      // const response = await API.picking.getPickingData(apiParams);
-      // console.log('📊 Respuesta del endpoint /picking/data:', response);
+      const pickingResponse = await API.picking.getPickingData(apiParams);
       
-      // Por ahora usamos datos dummy directamente
-      setItems(dummyItems);
-      setOrderInfo({
-        numero: pickingId ? `PED-${pickingId}` : 'PED-MULTI',
-        cliente: 'Cliente Ejemplo',
-        fecha: new Date().toLocaleDateString('es-ES'),
-        estado: 'En Pickeo',
-        totalItems: dummyItems.length,
-        itemsCompletados: dummyItems.filter(item => getEstadoItem(item) === 'Completado').length
-      });
+      if (pickingResponse.status === 'OK' && pickingResponse.data) {
+        // Procesar el picking usando PickingDataProcessor
+        if (pickingResponse.data.pickings && pickingResponse.data.pickings.length > 0) {
+          const picking = pickingResponse.data.pickings[0]; // Tomamos el primer picking
+          const pickingConsolidado = PickingDataProcessor.procesarPicking(picking);
+
+          // Actualizar orderInfo con los datos reales del picking
+          setOrderInfo({
+            numero: `${pickingConsolidado.tipo} - ${pickingConsolidado.prefix.toString().padStart(4, '0')}-${pickingConsolidado.number}`,
+            cliente: pickingConsolidado.clientes,
+            fecha: pickingConsolidado.fecha ? new Date(pickingConsolidado.fecha).toLocaleDateString('es-ES') : new Date().toLocaleDateString('es-ES'),
+            estado: pickingConsolidado.estado || 'En Pickeo',
+            totalItems: pickingConsolidado.totalItems || 0,
+            itemsCompletados: 0 // Por ahora en 0, se puede calcular después
+          });
+
+          // Convertir itemsConsolidados a OrderItem[] para setItems
+          if (pickingConsolidado.itemsConsolidados && pickingConsolidado.itemsConsolidados.length > 0) {
+            const itemsReales = pickingConsolidado.itemsConsolidados.map(item => ({
+              id: `${item.code}-${item.alternativeCode || 'ALT'}-${item.brand || 'PROV'}`,
+              codigo: item.code,
+              nombre: item.description,
+              descripcion: item.description,
+              cantidad: item.quantity,
+              cantidadPicked: 0, // Por ahora en 0, se puede implementar después
+              ubicacion: item.location,
+              estado: 'Activo', // Por defecto, se puede obtener del backend después
+              pickingStatus: 'Pendiente', // Por defecto, se puede obtener del backend después
+              deposito: item.deposit,
+              marca: item.brand
+            }));
+
+            setItems(itemsReales);
+            setShowItemLoaders(false);
+          } else {
+            // Si no hay items consolidados, establecer array vacío
+            setItems([]);
+            setShowItemLoaders(false);
+          }
+        } else {
+          // Fallback si no hay pickings
+          setOrderInfo({
+            numero: pickingId ? `PED-${pickingId}` : 'PED-MULTI',
+            cliente: 'Sin picking disponible',
+            fecha: new Date().toLocaleDateString('es-ES'),
+            estado: 'Sin datos',
+            totalItems: 0,
+            itemsCompletados: 0
+          });
+          setShowItemLoaders(false);
+        }
+      }
       
     } catch (error) {
-      console.error('❌ Error cargando items:', error);
-      showNotification('Error al cargar los items del pedido', 'error');
+      showNotification('Error al cargar los datos del picking', 'error');
       
-      // Fallback a datos dummy en caso de error
-      setItems(dummyItems);
+      // Fallback en caso de error - establecer arrays vacíos
+      setItems([]);
+      setShowItemLoaders(false);
       setOrderInfo({
         numero: pickingId ? `PED-${pickingId}` : 'PED-MULTI',
-        cliente: 'Cliente Ejemplo',
+        cliente: 'Error al cargar datos',
         fecha: new Date().toLocaleDateString('es-ES'),
-        estado: 'En Pickeo',
-        totalItems: dummyItems.length,
-        itemsCompletados: dummyItems.filter(item => getEstadoItem(item) === 'Completado').length
+        estado: 'Error',
+        totalItems: 0,
+        itemsCompletados: 0
       });
     } finally {
       setLoading(false);
@@ -195,17 +158,21 @@ export default function PickingItemsPage() {
     setShowModal(true);
   };
 
-  const getEstadoVariant = (estado: string) => {
-    switch (estado) {
-      case 'Completado': return 'success';
-      case 'Incompleto': return 'warning';
-      case 'En Proceso': return 'warning';
-      case 'Pendiente': return 'error';
-      default: return 'primary';
-    }
+
+
+  // Función para manejar el toggle del escáner
+  const handleScannerToggle = () => {
+    setShowScanner(!showScanner);
   };
 
+  // Función auxiliar para obtener el estado del item (usada en ordenamiento y otros lugares)
   const getEstadoItem = (item: OrderItem) => {
+    // Usar el pickingStatus si está disponible, sino calcular basándose en cantidadPicked
+    if (item.pickingStatus && item.pickingStatus !== 'N/A') {
+      return item.pickingStatus;
+    }
+
+    // Fallback: calcular estado basándose en cantidadPicked
     if (item.cantidadPicked === 0) {
       return 'Pendiente';
     } else if (item.cantidadPicked === item.cantidad) {
@@ -213,315 +180,589 @@ export default function PickingItemsPage() {
     } else if (item.cantidadPicked > 0 && item.cantidadPicked < item.cantidad) {
       return 'Incompleto';
     } else {
-      return item.estado;
+      return item.estado || 'Sin estado';
     }
   };
 
-  const getProgresoPorcentaje = (item: OrderItem) => {
-    return Math.round((item.cantidadPicked / item.cantidad) * 100);
+
+  // Función para ordenar items
+  const getSortedItems = () => {
+    if (!items || items.length === 0) return [];
+
+    return [...items].sort((a, b) => {
+      let aValue: any;
+      let bValue: any;
+
+      // Obtener valores para comparar según el campo de ordenamiento
+      switch (sortField) {
+        case 'ubicacion':
+          aValue = a.ubicacion?.toLowerCase() || '';
+          bValue = b.ubicacion?.toLowerCase() || '';
+          break;
+        case 'codigo':
+          aValue = a.codigo?.toLowerCase() || '';
+          bValue = b.codigo?.toLowerCase() || '';
+          break;
+        case 'cantidad':
+          aValue = a.cantidad || 0;
+          bValue = b.cantidad || 0;
+          break;
+        case 'estado':
+          aValue = getEstadoItem(a)?.toLowerCase() || '';
+          bValue = getEstadoItem(b)?.toLowerCase() || '';
+          break;
+        case 'deposito':
+          aValue = a.deposito?.toLowerCase() || '';
+          bValue = b.deposito?.toLowerCase() || '';
+          break;
+        case 'marca':
+          aValue = (a.marca || 'N/A')?.toLowerCase() || '';
+          bValue = (b.marca || 'N/A')?.toLowerCase() || '';
+          break;
+        default:
+          aValue = a.ubicacion?.toLowerCase() || '';
+          bValue = b.ubicacion?.toLowerCase() || '';
+      }
+
+      // Comparar valores
+      if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
+      if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
   };
 
-  // Función para manejar el toggle del escáner
-  const handleScannerToggle = () => {
-    setShowScanner(!showScanner);
+  // Función para cambiar el campo de ordenamiento
+  const handleSortChange = (field: typeof sortField) => {
+    if (sortField === field) {
+      // Si es el mismo campo, cambiar dirección
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      // Si es un campo nuevo, establecer dirección ascendente por defecto
+      setSortField(field);
+      setSortDirection('asc');
+    }
   };
 
-  const ItemCard = ({ item }: { item: OrderItem }) => (
-    <MTSCard 
-      variant="elevated" 
-      padding="medium"
-      className="cursor-pointer hover:shadow-lg transition-all duration-200"
-      onClick={() => handleItemClick(item)}
-    >
-      <MTSCardContent>
-        <div className="space-y-3">
-          {/* Header con código y estado */}
-          <div className="flex justify-between items-start">
-            <div>
-              <h3 className="font-bold text-lg" style={{ color: theme.palette.text.primary }}>
-                {item.codigo}
-              </h3>
-              <p className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
-                {item.nombre}
-              </p>
-            </div>
-            <MTSBadge variant={getEstadoVariant(getEstadoItem(item))}>
-              {getEstadoItem(item)}
-            </MTSBadge>
-          </div>
+  // Función para obtener el ícono de ordenamiento
+  const getSortIcon = (field: typeof sortField) => {
+    if (sortField !== field) return 'chevron-down';
 
-          {/* Información principal */}
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div>
-              <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                Cantidad:
-              </span>
-              <span className="ml-1" style={{ color: theme.palette.text.primary }}>
-                {item.cantidadPicked}/{item.cantidad}
-              </span>
-            </div>
-            <div>
-              <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                Ubicación:
-              </span>
-              <span className="ml-1" style={{ color: theme.palette.text.primary }}>
-                {item.ubicacion}
-              </span>
-            </div>
-            <div>
-              <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                Precio:
-              </span>
-              <span className="ml-1" style={{ color: theme.palette.text.primary }}>
-                ${item.precioUnitario}
-              </span>
-            </div>
-            <div>
-              <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                Categoría:
-              </span>
-              <span className="ml-1" style={{ color: theme.palette.text.primary }}>
-                {item.categoria}
-              </span>
-            </div>
-          </div>
+    return sortDirection === 'asc' ? 'chevron-up' : 'chevron-down';
+  };
 
-          {/* Barra de progreso */}
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs">
-              <span style={{ color: theme.palette.text.secondary }}>
-                Progreso
-              </span>
-              <span style={{ color: theme.palette.text.primary }}>
-                {getProgresoPorcentaje(item)}%
-              </span>
-            </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div 
-                className="h-2 rounded-full transition-all duration-300"
-                style={{ 
-                  width: `${getProgresoPorcentaje(item)}%`,
-                  backgroundColor: theme.palette.primary.main 
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      </MTSCardContent>
-    </MTSCard>
-  );
+
+
+
 
   const ItemModal = () => {
     if (!selectedItem) return null;
 
+    // Estados para los controles de escaneo
+    const [scannedLocation, setScannedLocation] = useState('');
+    const [scannedArticle, setScannedArticle] = useState('');
+    const [scannedQuantity, setScannedQuantity] = useState(1);
+    const [itemObservation, setItemObservation] = useState('');
+
+    // Estados para habilitación progresiva
+    const [locationValidated, setLocationValidated] = useState(false);
+    const [articleValidated, setArticleValidated] = useState(false);
+    const [quantityValidated, setQuantityValidated] = useState(false);
+    
+    // Estados para loading de validación
+    const [validatingLocation, setValidatingLocation] = useState(false);
+    const [validatingArticle, setValidatingArticle] = useState(false);
+
+    // Lógica de habilitación progresiva
+    const isArticleEnabled = locationValidated;
+    const isQuantityEnabled = locationValidated && articleValidated;
+
+    // Función para validar ubicación usando la API
+    const validateLocation = async (location: string) => {
+      if (!location.trim()) {
+        setLocationValidated(false);
+        return false;
+      }
+
+      setValidatingLocation(true);
+      try {
+        const response = await API.picking.validateItemLocation({
+          location: location.trim(),
+          code: selectedItem.codigo,
+          prefix: pickingId ? pickingId.split('-')[0] : undefined,
+          number: pickingId ? pickingId.split('-')[1] : undefined
+        });
+
+        if (response.status === 'OK' || response.status === 'SUCCESS') {
+          const isValid = response.data?.isValid || false;
+          setLocationValidated(isValid);
+          
+          if (isValid) {
+            showNotification('Ubicación validada correctamente', 'success');
+          } else {
+            showNotification(response.data?.message || 'Ubicación no válida para este artículo', 'error');
+          }
+          return isValid;
+        } else {
+          setLocationValidated(false);
+          showNotification(response.statusMsg || 'Error al validar ubicación', 'error');
+          return false;
+        }
+      } catch (error) {
+        setLocationValidated(false);
+        showNotification('Error de conexión al validar ubicación', 'error');
+        return false;
+      } finally {
+        setValidatingLocation(false);
+      }
+    };
+
+    // Función para validar artículo
+    const validateArticle = async (article: string) => {
+      if (!article.trim()) {
+        setArticleValidated(false);
+        return false;
+      }
+
+      setValidatingArticle(true);
+      try {
+        // Por ahora mantenemos la validación simple, pero se puede extender con API
+        const isValid = article.trim() === selectedItem.codigo;
+        setArticleValidated(isValid);
+        
+        if (isValid) {
+          showNotification('Artículo validado correctamente', 'success');
+        } else {
+          showNotification('Artículo no coincide con el esperado', 'error');
+        }
+        return isValid;
+      } catch (error) {
+        setArticleValidated(false);
+        showNotification('Error al validar artículo', 'error');
+        return false;
+      } finally {
+        setValidatingArticle(false);
+      }
+    };
+
+    // Función para validar cantidad
+    const validateQuantity = (quantity: number) => {
+      // Simular validación - en producción esto sería una consulta a la API
+      const isValid = quantity > 0 && quantity <= selectedItem.cantidad;
+      setQuantityValidated(isValid);
+      if (isValid) {
+        showNotification('Cantidad validada correctamente', 'success');
+      } else {
+        showNotification('Cantidad no válida', 'error');
+      }
+      return isValid;
+    };
+
     return (
       <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
-        <div className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
+        <div className="bg-white rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
           <div className="p-6">
-            {/* Header */}
-            <div className="flex justify-between items-start mb-4">
+            {/* Header con fecha y hora */}
+            <div className="flex justify-between items-center mb-6">
               <div>
-                <h2 className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
-                  {selectedItem.codigo}
+                <h2 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
+                  Fecha y Hora de Picking
                 </h2>
-                <p className="text-lg font-medium" style={{ color: theme.palette.text.secondary }}>
-                  {selectedItem.nombre}
+                <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+                  {new Date().toLocaleString('es-ES')}
                 </p>
               </div>
-              <MTSBadge variant={getEstadoVariant(getEstadoItem(selectedItem))}>
-                {getEstadoItem(selectedItem)}
-              </MTSBadge>
-            </div>
-
-            {/* Descripción */}
-            <div className="mb-4">
-              <h3 className="font-medium mb-2" style={{ color: theme.palette.text.primary }}>
-                Descripción
-              </h3>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                {selectedItem.descripcion}
-              </p>
-            </div>
-
-            {/* Detalles */}
-            <div className="space-y-3 mb-6">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Cantidad Total:
-                  </span>
-                  <p className="font-bold text-lg" style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.cantidad}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Cantidad Picked:
-                  </span>
-                  <p className="font-bold text-lg" style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.cantidadPicked}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Precio Unitario:
-                  </span>
-                  <p className="font-bold" style={{ color: theme.palette.text.primary }}>
-                    ${selectedItem.precioUnitario}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Total:
-                  </span>
-                  <p className="font-bold" style={{ color: theme.palette.text.primary }}>
-                    ${(selectedItem.cantidad * selectedItem.precioUnitario).toFixed(2)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-sm">
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Ubicación:
-                  </span>
-                  <p style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.ubicacion}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Categoría:
-                  </span>
-                  <p style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.categoria}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Peso:
-                  </span>
-                  <p style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.peso}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-medium" style={{ color: theme.palette.text.secondary }}>
-                    Dimensiones:
-                  </span>
-                  <p style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.dimensiones}
-                  </p>
-                </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowModal(false)}
+                  className="text-gray-500 hover:text-gray-700 transition-colors"
+                >
+                  <MTSIcon name="close" size="medium" />
+                </button>
               </div>
             </div>
 
-                         {/* Control de escaneo de códigos QR/barras */}
-             <div className="mb-6 p-4 border rounded-lg border-gray-300">
-               <h3 className="font-medium mb-3" style={{ color: theme.palette.text.primary }}>
-                 Escanear Código
-               </h3>
-               
-               <div className="flex gap-3 items-center mb-3">
-                 <MTSButton 
-                   variant="secondary"
-                   onClick={handleScannerToggle}
-                   size="small"
-                   className="flex items-center gap-2"
-                 >
-                   <MTSIcon name="search" size="small" />
-                   {showScanner ? 'Ocultar Cámara' : 'Abrir Cámara'}
-                 </MTSButton>
-                 
-                 <div className="flex-1">
-                   <input
-                     type="text"
-                     value={scannedData}
-                     onChange={(e) => setScannedData(e.target.value)}
-                     placeholder="Código escaneado aparecerá aquí..."
-                     className="w-full px-3 py-2 border rounded-md text-sm border-gray-300 bg-white text-gray-900"
-                   />
-                 </div>
-               </div>
-
-                               {/* Mensaje de error */}
-                {scannerError && (
-                  <div className="mb-3 p-2 bg-red-100 border border-red-300 rounded text-sm text-red-800">
-                    ❌ {scannerError}
+            {/* Información del Item - Panel superior */}
+            <div className="bg-gray-50 rounded-lg mb-6">
+              <div className="space-y-2">
+                  <div>
+                    <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                      Descripción
+                    </h3>
+                    <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                      {selectedItem.descripcion}
+                    </p>
                   </div>
+                  
+                  <div>
+                    <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                      Código de Artículo
+                    </h3>
+                    <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                      {selectedItem.codigo}
+                    </p>
+                  </div>
+                  
+                  <div className="flex items-center gap-4">
+                    <div>
+                      <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                        Cantidad Requerida:
+                      </h3>
+                      <p className="font-bold text-lg text-red-600">
+                        {selectedItem.cantidad}
+                      </p>
+                    </div>
+                    
+                    <div className="flex-1">
+                      <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                        Ubicación
+                      </h3>
+                      <input
+                        type="text"
+                        value={selectedItem.ubicacion}
+                        readOnly
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-gray-100"
+                      />
+                    </div>
+                    
+                  </div>
+              </div>
+            </div>
+
+            {/* Controles de Escaneo */}
+            <div className="space-y-4 mb-6">
+              {/* Escanear Ubicación */}
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                  Escanee Ubicación 
+                  {validatingLocation && <span className="text-blue-600">⏳</span>}
+                  {locationValidated && !validatingLocation && <span className="text-green-600">✓</span>}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={scannedLocation}
+                    onChange={(e) => setScannedLocation(e.target.value)}
+                    onBlur={() => scannedLocation && validateLocation(scannedLocation)}
+                    placeholder="Escanee Ubicación"
+                    disabled={validatingLocation}
+                    className={`flex-1 px-3 py-2 border rounded-md text-sm ${
+                      validatingLocation
+                        ? 'border-blue-300 bg-blue-50'
+                        : locationValidated 
+                          ? 'border-green-500 bg-green-50' 
+                          : 'border-gray-300'
+                    }`}
+                  />
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      setScannedLocation(selectedItem.ubicacion);
+                      validateLocation(selectedItem.ubicacion);
+                    }}
+                    disabled={validatingLocation}
+                    className="px-3"
+                  >
+                    <MTSIcon name="barcode" size="small" />
+                  </MTSButton>
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      setScannedLocation(selectedItem.ubicacion);
+                      validateLocation(selectedItem.ubicacion);
+                    }}
+                    disabled={validatingLocation}
+                    className="px-3"
+                  >
+                    <MTSIcon name="qr-code-scan" size="small" />
+                  </MTSButton>
+                </div>
+              </div>
+
+              {/* Escanear Artículo */}
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                  Escanee Artículo 
+                  {validatingArticle && <span className="text-blue-600">⏳</span>}
+                  {articleValidated && !validatingArticle && <span className="text-green-600">✓</span>}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={scannedArticle}
+                    onChange={(e) => setScannedArticle(e.target.value)}
+                    onBlur={() => scannedArticle && validateArticle(scannedArticle)}
+                    placeholder="Escanee Artículo"
+                    disabled={!isArticleEnabled || validatingArticle}
+                    className={`flex-1 px-3 py-2 border rounded-md text-sm ${
+                      !isArticleEnabled 
+                        ? 'border-gray-200 bg-gray-100 text-gray-400' 
+                        : validatingArticle
+                          ? 'border-blue-300 bg-blue-50'
+                          : articleValidated 
+                            ? 'border-green-500 bg-green-50' 
+                            : 'border-gray-300'
+                    }`}
+                  />
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      setScannedArticle(selectedItem.codigo);
+                      validateArticle(selectedItem.codigo);
+                    }}
+                    disabled={!isArticleEnabled || validatingArticle}
+                    className="px-3"
+                  >
+                    <MTSIcon name="barcode" size="small" />
+                  </MTSButton>
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      setScannedArticle(selectedItem.codigo);
+                      validateArticle(selectedItem.codigo);
+                    }}
+                    disabled={!isArticleEnabled || validatingArticle}
+                    className="px-3"
+                  >
+                    <MTSIcon name="qr-code-scan" size="small" />
+                  </MTSButton>
+                </div>
+                {!isArticleEnabled && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Complete la validación de ubicación primero
+                  </p>
                 )}
+              </div>
+
+              {/* Cantidad */}
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                  Cantidad {quantityValidated && <span className="text-green-600">✓</span>}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    value={scannedQuantity}
+                    onChange={(e) => setScannedQuantity(parseInt(e.target.value) || 1)}
+                    onBlur={() => validateQuantity(scannedQuantity)}
+                    min="1"
+                    max={selectedItem.cantidad}
+                    disabled={!isQuantityEnabled}
+                    className={`flex-1 px-3 py-2 border rounded-md text-sm ${
+                      !isQuantityEnabled 
+                        ? 'border-gray-200 bg-gray-100 text-gray-400' 
+                        : quantityValidated 
+                          ? 'border-green-500 bg-green-50' 
+                          : 'border-gray-300'
+                    }`}
+                  />
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      const newQuantity = Math.min(scannedQuantity + 1, selectedItem.cantidad);
+                      setScannedQuantity(newQuantity);
+                      validateQuantity(newQuantity);
+                    }}
+                    disabled={!isQuantityEnabled}
+                    className="px-3"
+                  >
+                    +
+                  </MTSButton>
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      const newQuantity = Math.max(scannedQuantity - 1, 1);
+                      setScannedQuantity(newQuantity);
+                      validateQuantity(newQuantity);
+                    }}
+                    disabled={!isQuantityEnabled}
+                    className="px-3"
+                  >
+                    -
+                  </MTSButton>
+                </div>
+                {!isQuantityEnabled && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Complete la validación de ubicación y artículo primero
+                  </p>
+                )}
+              </div>
+
+              {/* Iconos de escaneo adicionales */}
+              <div className="flex gap-2 justify-center">
+                <MTSButton
+                  variant="outline"
+                  size="small"
+                  onClick={handleScannerToggle}
+                  className="flex items-center gap-2"
+                >
+                  <MTSIcon name="barcode" size="small" />
+                  Código de Barras
+                </MTSButton>
+                <MTSButton
+                  variant="outline"
+                  size="small"
+                  onClick={handleScannerToggle}
+                  className="flex items-center gap-2"
+                >
+                  <MTSIcon name="qr-code-scan" size="small" />
+                  QR Code
+                </MTSButton>
+              </div>
+
+              {/* Observación del Artículo */}
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                  Observación del Artículo
+                </label>
+                <textarea
+                  value={itemObservation}
+                  onChange={(e) => setItemObservation(e.target.value)}
+                  placeholder="Agregar observaciones..."
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm resize-none"
+                />
+              </div>
+            </div>
+
+            {/* Modal de escáner en pantalla completa */}
+            {showScanner && (
+              <div className="fixed inset-0 z-50 bg-black">
+                {/* Botón de cerrar en la esquina superior izquierda */}
+                <button
+                  onClick={handleScannerToggle}
+                  className="absolute top-4 left-4 z-10 w-12 h-12 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center transition-colors duration-200 shadow-lg"
+                  aria-label="Cerrar escáner"
+                >
+                  <MTSIcon name="close" size="medium" />
+                </button>
+
+                {/* Indicador de estado en la esquina superior derecha */}
+                <div className="absolute top-4 right-4 z-10 bg-black/70 text-white px-3 py-2 rounded-lg flex items-center gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                  <span className="text-sm">Escaneando...</span>
+                </div>
+
+                {/* Instrucciones en la parte inferior */}
+                <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10 bg-black/70 text-white px-4 py-2 rounded-lg text-center">
+                  <p className="text-sm">Apunta el código QR o de barras hacia la mira</p>
+                </div>
+
+                {/* Overlay oscuro con área de escaneo transparente */}
+                <div className="absolute inset-0 bg-black/50 z-5"></div>
                 
-                                 {showScanner && (
-                   <div className="border rounded-lg overflow-hidden border-gray-300">
-                     <div className="p-2 bg-gray-100 text-sm text-gray-600 flex items-center justify-between">
-                       <span>📹 Cámara activa - Apunta el código QR/barras hacia la cámara</span>
-                       <div className="flex items-center gap-2">
-                         <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                         <span className="text-xs">Escaneando...</span>
-                       </div>
-                     </div>
-                     <BarcodeScanner
-                       width={400}
-                       height={300}
-                       onUpdate={(err: any, result: any) => {
-                         if (result) {
-                           console.log('Código escaneado:', result.text);
-                           setScannedData(result.text);
-                           showNotification(`Código escaneado: ${result.text}`, 'success');
-                           setScannerError('');
-                         } else if (err) {
-                           console.error('Error del escáner:', err);
-                           // Solo mostrar errores específicos, no el error de "No MultiFormat Readers"
-                           if (err.message && !err.message.includes('No MultiFormat Readers')) {
-                             setScannerError(`Error: ${err.message}`);
-                           }
-                         }
-                       }}
-                       delay={500}
-                       facingMode="environment"
-                     />
-                   </div>
-                 )}
+                {/* Mira/Crosshair en el centro */}
+                <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+                  <div className="relative">
+                    {/* Área de escaneo transparente */}
+                    <div className="w-64 h-40 bg-transparent border-2 border-white rounded-lg relative shadow-lg">
+                      {/* Esquinas de la mira - más grandes y visibles */}
+                      <div className="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
+                      <div className="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
+                      <div className="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
+                      <div className="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-white rounded-br-lg"></div>
+                      
+                      {/* Punto central con animación */}
+                      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
+                      
+                      {/* Líneas de guía */}
+                      <div className="absolute top-1/2 left-0 w-full h-0.5 bg-white/30 transform -translate-y-1/2"></div>
+                      <div className="absolute top-0 left-1/2 w-0.5 h-full bg-white/30 transform -translate-x-1/2"></div>
+                    </div>
+                    
+                    {/* Texto de instrucción en la mira */}
+                    <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-white text-center">
+                      <p className="text-sm font-medium">Apunta aquí</p>
+                    </div>
+                  </div>
+                </div>
 
-               {/* Botón de prueba para simular escaneo */}
-               <div className="mt-3">
-                 <MTSButton 
-                   variant="outline"
-                   onClick={() => {
-                     const testCode = `TEST-${Date.now()}`;
-                     setScannedData(testCode);
-                     showNotification(`Código de prueba: ${testCode}`, 'info');
-                   }}
-                   size="small"
-                   className="text-xs"
-                 >
-                   🧪 Probar con código de prueba
-                 </MTSButton>
-               </div>
-             </div>
+                {/* Cámara de fondo */}
+                <div className="absolute inset-0">
+                  <BarcodeScanner
+                    width="100%"
+                    height="100%"
+                    onUpdate={async (err: any, result: any) => {
+                      if (result) {
+                        const scannedText = result.text;
+                        showNotification(`Código escaneado: ${scannedText}`, 'success');
+                        setScannerError('');
+                        
+                        // Determinar si es ubicación o artículo basándose en el formato
+                        if (scannedText.includes('LOC') || scannedText.match(/^[A-Z]\d+$/)) {
+                          // Es una ubicación
+                          setScannedLocation(scannedText);
+                          // Validar automáticamente la ubicación escaneada
+                          await validateLocation(scannedText);
+                        } else {
+                          // Es un artículo
+                          setScannedArticle(scannedText);
+                          // Validar automáticamente el artículo escaneado
+                          await validateArticle(scannedText);
+                        }
+                        
+                        // Cerrar el escáner después de escanear exitosamente
+                        setShowScanner(false);
+                      } else if (err) {
+                        if (err.message && !err.message.includes('No MultiFormat Readers')) {
+                          setScannerError(`Error: ${err.message}`);
+                        }
+                      }
+                    }}
+                    delay={500}
+                    facingMode="environment"
+                  />
+                </div>
+              </div>
+            )}
 
-            {/* Botones */}
-            <div className="flex gap-3 justify-end">
-              <MTSButton 
-                variant="outline" 
-                onClick={() => setShowModal(false)}
-                size="small"
-                className="w-24"
-              >
-                Cerrar
-              </MTSButton>
-              <MTSButton 
+            {/* Mensaje de error */}
+            {scannerError && (
+              <div className="mb-4 p-2 bg-red-100 border border-red-300 rounded text-sm text-red-800">
+                ❌ {scannerError}
+              </div>
+            )}
+
+            {/* Botón Aceptar */}
+            <div className="flex justify-end">
+              <MTSButton
                 variant="primary"
                 onClick={() => {
-                  // TODO: Implementar lógica de edición
-                  showNotification('Función de edición en desarrollo', 'info');
+                  // TODO: Implementar lógica de procesamiento
+                  showNotification('Item procesado correctamente', 'success');
                   setShowModal(false);
                 }}
-                size="small"
-                className="w-24"
+                disabled={!locationValidated || !articleValidated || !quantityValidated}
+                size="medium"
+                className="px-8"
               >
-                Editar
+                Aceptar
               </MTSButton>
+            </div>
+            
+            {/* Indicador de progreso */}
+            <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between text-sm">
+                <span style={{ color: theme.palette.text.secondary }}>
+                  Progreso de validación:
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2 py-1 rounded text-xs ${locationValidated ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
+                    Ubicación {locationValidated ? '✓' : '○'}
+                  </span>
+                  <span className={`px-2 py-1 rounded text-xs ${articleValidated ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
+                    Artículo {articleValidated ? '✓' : '○'}
+                  </span>
+                  <span className={`px-2 py-1 rounded text-xs ${quantityValidated ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
+                    Cantidad {quantityValidated ? '✓' : '○'}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -529,147 +770,62 @@ export default function PickingItemsPage() {
     );
   };
 
-  if (loading) {
-    return (
-      <AppLayout title="Cargando..." subtitle="Obteniendo items del pedido">
-        <div className="flex items-center justify-center min-h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 mx-auto mb-4" 
-                 style={{ borderColor: theme.palette.primary.main }} />
-            <p style={{ color: theme.palette.text.secondary }}>
-              Cargando items del pedido...
-            </p>
-          </div>
+  // Componente de controles de ordenamiento
+  const SortControls = () => (
+    <div className="flex flex-wrap gap-2 items-center">
+      <span className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
+        Ordenar por:
+      </span>
+
+      {[
+        { field: 'ubicacion' as const, label: 'Ubicación', icon: 'search' as const },
+        { field: 'codigo' as const, label: 'Código', icon: 'settings' as const },
+        { field: 'cantidad' as const, label: 'Cantidad', icon: 'check' as const },
+        { field: 'estado' as const, label: 'Estado', icon: 'check' as const },
+        { field: 'deposito' as const, label: 'Depósito', icon: 'settings' as const },
+        { field: 'marca' as const, label: 'Marca', icon: 'check' as const }
+      ].map(({ field, label, icon }) => (
+        <MTSButton
+          key={field}
+          variant={sortField === field ? 'primary' : 'outline'}
+          size="small"
+          onClick={() => handleSortChange(field)}
+          className="flex items-center gap-2 text-xs"
+        >
+          <MTSIcon name={icon} size="small" />
+          {label}
+          <MTSIcon name={getSortIcon(field)} size="small" />
+        </MTSButton>
+      ))}
         </div>
-      </AppLayout>
     );
-  }
+
+  // No necesitamos el loader general, las tarjetas de loader se muestran automáticamente
+  // cuando showItemLoaders es true
 
   return (
-    <AppLayout 
+    <AppLayout
       title={
         <div className="flex items-center justify-between">
           <span>
             {pickingId ? `Picking ID: ${pickingId}` : 'Todos los Pickings'}
           </span>
           <MTSBadge variant="primary">
-            {orderInfo?.estado}
+            {orderInfo?.estado || (loading ? 'Cargando...' : 'Sin estado')}
           </MTSBadge>
         </div>
       }
       subtitle={
-        pickingId 
+        loading
+          ? 'Cargando items del picking...'
+          : pickingId
           ? `Items del picking procesado - ${orderInfo?.cliente} - ${orderInfo?.fecha}`
           : `Todos los pickings y documentos disponibles para procesar - ${orderInfo?.fecha}`
       }
-         >
-               <div className="space-y-6">
-          {/* Componente de prueba del escáner QR */}
-          <MTSCard variant="elevated" padding="medium">
-            <MTSCardContent>
-              <div className="space-y-4">
-                <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-                  🧪 Prueba del Escáner QR/Barras
-                </h3>
-                                 <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                   Prueba el escáner de códigos QR y códigos de barras directamente en esta página
-                 </p>
-                 
-                 {/* Consejos para mejor escaneo */}
-                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                   <h4 className="font-medium text-sm mb-2" style={{ color: theme.palette.text.primary }}>
-                     💡 Consejos para mejor escaneo:
-                   </h4>
-                   <ul className="text-xs space-y-1" style={{ color: theme.palette.text.secondary }}>
-                     <li>• Mantén el código a una distancia de 10-30 cm de la cámara</li>
-                     <li>• Asegúrate de que el código esté bien iluminado</li>
-                     <li>• Mantén la cámara estable y el código centrado</li>
-                     <li>• Para códigos QR, apunta hacia el centro del código</li>
-                     <li>• Para códigos de barras, mantén el código horizontal</li>
-                   </ul>
-                 </div>
-                
-                <div className="flex gap-4 items-center">
-                  <MTSButton 
-                    variant="secondary"
-                    onClick={() => setShowScanner(!showScanner)}
-                    size="small"
-                    className="flex items-center gap-2"
-                  >
-                    <MTSIcon name="search" size="small" />
-                    {showScanner ? 'Ocultar Cámara' : 'Abrir Cámara'}
-                  </MTSButton>
-                  
-                  <div className="flex-1">
-                    <input
-                      type="text"
-                      value={scannedData}
-                      onChange={(e) => setScannedData(e.target.value)}
-                      placeholder="Código escaneado aparecerá aquí..."
-                      className="w-full px-3 py-2 border rounded-md text-sm border-gray-300 bg-white text-gray-900"
-                    />
-                  </div>
-                </div>
-
-                {scannerError && (
-                  <div className="p-2 bg-red-100 border border-red-300 rounded text-sm text-red-800">
-                    ❌ {scannerError}
-                  </div>
-                )}
-                
-                                 {showScanner && (
-                   <div className="border rounded-lg overflow-hidden border-gray-300">
-                     <div className="p-2 bg-gray-100 text-sm text-gray-600 flex items-center justify-between">
-                       <span>📹 Cámara activa - Apunta el código QR/barras hacia la cámara</span>
-                       <div className="flex items-center gap-2">
-                         <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                         <span className="text-xs">Escaneando...</span>
-                       </div>
-                     </div>
-                                          <BarcodeScanner
-                        width={400}
-                        height={300}
-                        onUpdate={(err: any, result: any) => {
-                          if (result) {
-                            console.log('Código escaneado:', result.text);
-                            setScannedData(result.text);
-                            showNotification(`Código escaneado: ${result.text}`, 'success');
-                            setScannerError('');
-                          } else if (err) {
-                            console.error('Error del escáner:', err);
-                            // Solo mostrar errores específicos, no el error de "No MultiFormat Readers"
-                            if (err.message && !err.message.includes('No MultiFormat Readers')) {
-                              setScannerError(`Error: ${err.message}`);
-                            }
-                          }
-                        }}
-                        delay={500}
-                        facingMode="environment"
-                      />
-                  </div>
-                )}
-
-                {/* Botón de prueba para simular escaneo */}
-                <div className="mt-3">
-                  <MTSButton 
-                    variant="outline"
-                    onClick={() => {
-                      const testCode = `TEST-${Date.now()}`;
-                      setScannedData(testCode);
-                      showNotification(`Código de prueba: ${testCode}`, 'info');
-                    }}
-                    size="small"
-                    className="text-xs"
-                  >
-                    🧪 Probar con código de prueba
-                  </MTSButton>
-                </div>
-              </div>
-            </MTSCardContent>
-          </MTSCard>
-
-          {/* Información del pedido con barra de progreso */}
-         <MTSCard variant="elevated" padding="medium">
+    >
+      <div className="space-y-6">
+        {/* Información del pedido con barra de progreso */}
+        <MTSCard variant="elevated" padding="medium">
           <MTSCardContent>
             <div className="space-y-4">
               {/* Barra de progreso */}
@@ -679,26 +835,41 @@ export default function PickingItemsPage() {
                     Progreso del pedido
                   </span>
                   <span style={{ color: theme.palette.text.primary }}>
-                    {orderInfo ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100) : 0}%
+                    {loading ? 'Cargando...' : (items.length > 0 && orderInfo?.totalItems
+                      ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100)
+                      : 0) + '%'}
                   </span>
                 </div>
-                <div 
+                <div
                   className="w-full bg-gray-200 rounded-full h-3 cursor-help relative group"
-                  title={`${items.filter(item => getEstadoItem(item) === 'Completado').length} completados, ${items.filter(item => getEstadoItem(item) === 'Incompleto').length} incompletos, ${items.filter(item => getEstadoItem(item) === 'Pendiente').length} pendientes`}
+                  title={loading
+                    ? 'Cargando datos del picking...'
+                    : items.length > 0
+                      ? `${items.filter(item => getEstadoItem(item) === 'Completado').length} completados, ${items.filter(item => getEstadoItem(item) === 'Incompleto').length} incompletos, ${items.filter(item => getEstadoItem(item) === 'Pendiente').length} pendientes`
+                      : 'No hay items disponibles'
+                  }
                 >
-                  <div 
+                  <div
                     className="h-3 rounded-full transition-all duration-500 ease-out"
-                    style={{ 
-                      width: `${orderInfo ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100) : 0}%`,
-                      backgroundColor: theme.palette.primary.main 
+                    style={{
+                      width: loading ? '0%' : `${items.length > 0 && orderInfo?.totalItems
+                        ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100)
+                        : 0}%`,
+                      backgroundColor: loading ? theme.palette.background.paper : theme.palette.primary.main
                     }}
                   />
-                  
+
                   {/* Tooltip personalizado */}
                   <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-sm rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
                     <div className="text-center">
                       <div className="font-medium">Detalles del progreso</div>
                       <div className="text-xs mt-1">
+                        {loading ? (
+                          <div className="text-center text-gray-300">
+                            Cargando datos...
+                          </div>
+                        ) : items.length > 0 ? (
+                          <>
                         <div className="flex items-center justify-between">
                           <span>Completados:</span>
                           <span className="ml-2 font-medium text-green-400">{items.filter(item => getEstadoItem(item) === 'Completado').length}</span>
@@ -713,8 +884,14 @@ export default function PickingItemsPage() {
                         </div>
                         <div className="flex items-center justify-between border-t border-gray-600 pt-1 mt-1">
                           <span>Total:</span>
-                          <span className="ml-2 font-medium">{orderInfo?.totalItems}</span>
+                              <span className="ml-2 font-medium">{orderInfo?.totalItems || items.length}</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="text-center text-gray-300">
+                            No hay items disponibles
                         </div>
+                        )}
                       </div>
                     </div>
                     <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800"></div>
@@ -732,19 +909,55 @@ export default function PickingItemsPage() {
               {pickingId ? 'Items del Picking' : 'Pickings Disponibles'}
             </h2>
             <MTSBadge variant="primary">
-              {items.length} {pickingId ? 'items' : 'pickings'}
+              {loading ? 'Cargando...' : `${items.length} ${pickingId ? 'items' : 'pickings'}`}
             </MTSBadge>
           </div>
 
-                     {items.map((item) => (
-             <ItemCard key={item.id} item={item} />
-           ))}
-         </div>
-       </div>
+          {/* Controles de ordenamiento */}
+          {!loading && items.length > 0 && (
+            <div className="space-y-3">
+              <SortControls />
+              <div className="text-xs" style={{ color: theme.palette.text.secondary }}>
+                Ordenando por: <strong>{sortField}</strong> ({sortDirection === 'asc' ? 'ascendente' : 'descendente'})
+              </div>
+            </div>
+          )}
+
+          {(showItemLoaders || loading) ? (
+            // Mostrar 3 loaders mientras se cargan los datos
+            Array.from({ length: 3 }).map((_, index) => (
+              <ItemCardLoader key={`loader-${index}`} />
+            ))
+          ) : items.length > 0 ? (
+                         // Mostrar items reales ordenados cuando estén cargados
+             getSortedItems().map((item) => (
+               <ItemCard key={item.id} item={item} onClick={handleItemClick} />
+             ))
+          ) : (
+            // Mostrar mensaje cuando no hay items
+            <MTSCard variant="elevated" padding="medium">
+              <MTSCardContent>
+                <div className="text-center py-8">
+                  <div className="text-4xl mb-4">📦</div>
+                  <h3 className="text-lg font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                    No hay items disponibles
+                  </h3>
+                  <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+                    {pickingId
+                      ? 'Este picking no tiene items asociados o no se pudieron cargar los datos.'
+                      : 'No hay pickings disponibles para mostrar.'
+                    }
+                  </p>
+                </div>
+              </MTSCardContent>
+            </MTSCard>
+          )}
+        </div>
+      </div>
 
       {/* Modal de detalles */}
       {showModal && <ItemModal />}
-      
+
       {/* Notificaciones */}
       <NotificationComponent />
     </AppLayout>

@@ -17,7 +17,6 @@ export default function PrivateRoute({ children }: { children: React.ReactNode }
       })
       .catch(error => {
         if (!mounted) return;
-        console.log('Validation failed:', error);
         setStatus('nope');
       });
     return () => { mounted = false; };

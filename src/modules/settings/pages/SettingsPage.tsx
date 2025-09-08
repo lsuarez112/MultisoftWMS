@@ -379,7 +379,7 @@ export default function SettingsPage() {
         setTiposDocumentos(response.data.types);
       }
     } catch (error) {
-      console.error('Error al cargar tipos de documentos:', error);
+      showNotification('Error al cargar tipos de documentos', 'error');
     } finally {
       setLoadingTiposDocumentos(false);
     }
@@ -394,7 +394,7 @@ export default function SettingsPage() {
         setDepositos(response.data.deposits);
       }
     } catch (error) {
-      console.error('Error al cargar depósitos:', error);
+      showNotification('Error al cargar depósitos', 'error');
     } finally {
       setLoadingDepositos(false);
     }
@@ -412,7 +412,7 @@ export default function SettingsPage() {
         setUserData(usuariosConvertidos);
       }
     } catch (error) {
-      console.error('Error al cargar usuarios:', error);
+      showNotification('Error al cargar usuarios', 'error');
     } finally {
       setLoadingUsuarios(false);
     }
@@ -427,7 +427,7 @@ export default function SettingsPage() {
         setEstadosDocumentos(response.data.status);
       }
     } catch (error) {
-      console.error('Error al cargar estados de documentos:', error);
+      showNotification('Error al cargar estados de documentos', 'error');
     } finally {
       setLoadingEstadosDocumentos(false);
     }
@@ -480,7 +480,7 @@ export default function SettingsPage() {
         }
       }
     } catch (error) {
-      console.error('Error al cargar configuración de picking:', error);
+      showNotification('Error al cargar configuración de picking', 'error');
     }
   };
 
@@ -586,8 +586,6 @@ export default function SettingsPage() {
         prefijoPicking: prefijoPicking || undefined
       };
 
-      console.log('Enviando configuración de picking:', payload);
-
       const response = await API.settings.savePickingConfig(payload);
 
       if (response.status === 'OK' || response.status === 'SUCCESS') {
@@ -596,14 +594,12 @@ export default function SettingsPage() {
           'success'
         );
       } else {
-        console.error('Error al guardar configuración:', response.statusMsg);
         showNotification(
           response.statusMsg || 'Error al guardar la configuración de picking',
           'error'
         );
       }
     } catch (error) {
-      console.error('Error al guardar configuración de picking:', error);
       showNotification(
         'Error de conexión al guardar la configuración de picking',
         'error'
@@ -630,10 +626,27 @@ export default function SettingsPage() {
 
     try {
       let response;
-      const endpoint = testEndpoint.trim().toLowerCase();
+      const endpoint = testEndpoint.trim();
+      
+      // Parsear el endpoint para detectar parámetros
+      const [baseEndpoint, queryString] = endpoint.split('?');
+      const params: any = {};
+      
+      // Si hay query string, parsear parámetros clave-valor
+      if (queryString) {
+        const searchParams = new URLSearchParams(queryString);
+        searchParams.forEach((value, key) => {
+          params[key] = value;
+        });
+      }
+      
+      // Limpiar el endpoint base (remover barras iniciales)
+      const cleanEndpoint = baseEndpoint.replace(/^\/+/, '').toLowerCase();
+      
+      // Parsear endpoint y parámetros
 
       // Mapeo de endpoints comunes para usar métodos específicos de la API
-      switch (endpoint) {
+      switch (cleanEndpoint) {
         case 'auth/me':
           response = await API.auth.me();
           break;
@@ -652,7 +665,8 @@ export default function SettingsPage() {
           break;
         case 'picking/data':
         case 'picking':
-          response = await API.picking.getPickingData();
+          // Usar parámetros parseados automáticamente
+          response = await API.picking.getPickingData(params);
           break;
         case 'config/estados-documentos':
         case 'estados-documentos':
@@ -674,8 +688,14 @@ export default function SettingsPage() {
           return;
         default:
           // Para cualquier otro endpoint, hacer una llamada GET genérica
-          const cleanEndpoint = testEndpoint.trim().replace(/^\/+/, ''); // Remover barras iniciales
-          response = await fetch(cleanEndpoint, {
+          // Construir URL con parámetros si existen
+          let url = cleanEndpoint;
+          if (Object.keys(params).length > 0) {
+            const searchParams = new URLSearchParams(params);
+            url += `?${searchParams.toString()}`;
+          }
+          
+          response = await fetch(url, {
             method: 'GET',
             headers: {
               'Content-Type': 'application/json',
@@ -695,7 +715,7 @@ export default function SettingsPage() {
       }
 
       setTestResult(response);
-      showNotification(`Test exitoso para: ${testEndpoint.trim()}`, 'success');
+      showNotification(`Test exitoso para: ${endpoint}`, 'success');
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || error.message || 'Error desconocido';
       setTestError(errorMessage);
@@ -800,7 +820,6 @@ export default function SettingsPage() {
         );
       }
     } catch (error) {
-      console.error('Error al actualizar depósito:', error);
       // Revertir el cambio si hay error
       setUserData(prevData =>
         prevData.map(user =>
@@ -853,7 +872,6 @@ export default function SettingsPage() {
         );
       }
     } catch (error) {
-      console.error('Error al actualizar ubicación:', error);
       // Revertir el cambio si hay error
       setUserData(prevData =>
         prevData.map(user =>
@@ -986,7 +1004,7 @@ export default function SettingsPage() {
                                    disabled={loadingDepositos}
                                    displayEmpty
                                  >
-                                   <MenuItem value="">
+                                   <MenuItem value="000">
                                      Sin depósito definido
                                    </MenuItem>
                                    {depositos.map((deposito) => (
@@ -1538,7 +1556,7 @@ export default function SettingsPage() {
                    <div className="flex-1">
                                            <TextField
                         label="Endpoint a probar"
-                        placeholder="Ej: auth/me, config/users, config/depositos, picking/data, inventario/stock..."
+                        placeholder="Ej: auth/me, picking/data?deposit=001&location=A-01, config/users..."
                         value={testEndpoint}
                         onChange={(e) => setTestEndpoint(e.target.value)}
                         size="small"
@@ -1550,6 +1568,9 @@ export default function SettingsPage() {
                           }
                         }}
                       />
+                      <p className="text-xs text-gray-500 mt-1">
+                        💡 Puedes agregar parámetros usando formato: endpoint?clave=valor&clave2=valor2
+                      </p>
                    </div>
                    <div className="flex gap-2">
                      <MTSButton
@@ -1571,36 +1592,61 @@ export default function SettingsPage() {
                    </div>
                  </div>
 
-                                   {/* Endpoints sugeridos */}
+                                                     {/* Endpoints sugeridos */}
                   <div className="mb-6">
-                    <h5 className="font-medium text-gray-700 mb-3">Endpoints sugeridos (puedes probar cualquier endpoint):</h5>
+                    <h5 className="font-medium text-gray-700 mb-3">Endpoints sugeridos con ejemplos de parámetros:</h5>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                             {[
-                         'auth/me',
-                         'config/users',
-                         'config/tipos-documentos',
-                         'config/estados-documentos',
-                         'config/picking',
-                         'config/depositos',
-                         'config/user-destiny',
-                         'picking/data'
-                       ].map((endpoint) => (
+                      {[
+                        { endpoint: 'auth/me', description: 'Datos del usuario' },
+                        { endpoint: 'config/users', description: 'Lista de usuarios' },
+                        { endpoint: 'config/tipos-documentos', description: 'Tipos de documentos' },
+                        { endpoint: 'config/estados-documentos', description: 'Estados de documentos' },
+                        { endpoint: 'config/picking', description: 'Configuración de picking' },
+                        { endpoint: 'config/depositos', description: 'Lista de depósitos' },
+                        { endpoint: 'picking/data', description: 'Datos de picking' },
+                        { endpoint: 'picking/data?deposit=001', description: 'Picking con depósito específico' },
+                        { endpoint: 'picking/data?deposit=001&location=A-01', description: 'Picking con depósito y ubicación' }
+                      ].map((item) => (
                         <button
-                          key={endpoint}
-                          onClick={() => setTestEndpoint(endpoint)}
+                          key={item.endpoint}
+                          onClick={() => setTestEndpoint(item.endpoint)}
                           className="text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded-md border transition-colors"
                           disabled={testLoading}
+                          title={item.description}
                         >
-                          <span className="font-mono text-blue-600">GET</span> /{endpoint}
+                          <div className="font-mono text-blue-600 text-xs">GET</div>
+                          <div className="text-xs">/{item.endpoint}</div>
+                          <div className="text-xs text-gray-500 mt-1">{item.description}</div>
                         </button>
                       ))}
                     </div>
                   </div>
 
-                 {/* Resultados */}
-                 {(testResult || testError) && (
-                   <div className="border-t pt-6">
-                     <h5 className="font-medium text-gray-700 mb-3">Resultado:</h5>
+                                   {/* Resultados */}
+                  {(testResult || testError) && (
+                    <div className="border-t pt-6">
+                      <h5 className="font-medium text-gray-700 mb-3">Resultado:</h5>
+                      
+                      {/* Mostrar información de parámetros detectados */}
+                      {testEndpoint.includes('?') && (
+                        <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-4">
+                          <div className="flex items-center">
+                            <MTSIcon name="info" size="small" color="#2563eb" className="mr-2" />
+                            <span className="text-blue-800 font-medium">Parámetros detectados:</span>
+                          </div>
+                          <div className="mt-2">
+                            {(() => {
+                              const [baseEndpoint, queryString] = testEndpoint.split('?');
+                              const params = new URLSearchParams(queryString);
+                              return Array.from(params.entries()).map(([key, value]) => (
+                                <div key={key} className="text-blue-700 text-sm">
+                                  <span className="font-mono">{key}</span>: <span className="font-mono">{value}</span>
+                                </div>
+                              ));
+                            })()}
+                          </div>
+                        </div>
+                      )}
                      
                      {testError && (
                        <div className="bg-red-50 border border-red-200 rounded-md p-4 mb-4">

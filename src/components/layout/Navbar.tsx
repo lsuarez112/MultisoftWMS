@@ -52,8 +52,8 @@ export default function Navbar() {
 
   const actionItems = [
     { name: 'Configuración', icon: 'settings', action: () => navigate('/settings') },
-    { name: 'Notificaciones', icon: 'bell', action: () => console.log('Notificaciones') },
-    { name: 'Mis Datos', icon: 'user', action: () => console.log('Mis Datos') },
+    { name: 'Notificaciones', icon: 'bell', action: () => showNotification('Funcionalidad en desarrollo', 'info') },
+    { name: 'Mis Datos', icon: 'user', action: () => showNotification('Funcionalidad en desarrollo', 'info') },
     { name: 'Log Out', icon: 'logout', action: handleLogout },
   ];
 

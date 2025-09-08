@@ -28,10 +28,7 @@ export default function ScannerTest() {
             height={300}
             onUpdate={(err, result) => {
               if (result) {
-                console.log('Código escaneado:', result.getText());
                 setData(result.getText());
-              } else if (err) {
-                console.error('Error del escáner:', err);
               }
             }}
           />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { 
   MTSButton, 
   MTSInput, 
@@ -17,7 +17,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import LoginButtonTest from '@/components/LoginButtonTest/LoginButtonTest';
 
 export default function ComponentsDemoPage() {
-  const { theme, setThemeByName } = useTheme();
+  const { theme } = useTheme();
   const [showPassword, setShowPassword] = useState(false);
   const [checked, setChecked] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -254,6 +254,18 @@ export default function ComponentsDemoPage() {
                 <div className="text-center p-4 border rounded-lg">
                   <MTSIcon name="info" size="large" />
                   <p className="mt-2 text-sm">info</p>
+                </div>
+                <div className="text-center p-4 border rounded-lg">
+                  <MTSIcon name="barcode" size="large" />
+                  <p className="mt-2 text-sm">barcode</p>
+                </div>
+                <div className="text-center p-4 border rounded-lg">
+                  <MTSIcon name="qr-code" size="large" />
+                  <p className="mt-2 text-sm">qr-code</p>
+                </div>
+                <div className="text-center p-4 border rounded-lg">
+                  <MTSIcon name="qr-code-scan" size="large" />
+                  <p className="mt-2 text-sm">qr-code-scan</p>
                 </div>
               </div>
             </MTSCardContent>

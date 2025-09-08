@@ -11,11 +11,9 @@ export async function getSaludo(): Promise<string> {
         }
 
         const data = await response.json();
-        console.log('✅ Proveedores obtenidos:', data);
 
-        return 'Proveedores cargados correctamente. Revisá la consola.';
+        return 'Proveedores cargados correctamente.';
     } catch (error) {
-        console.error('❌ Error al obtener proveedores:', error);
         return 'Error al conectar con el backend';
     }
 }
