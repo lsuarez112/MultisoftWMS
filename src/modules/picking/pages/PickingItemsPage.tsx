@@ -39,9 +39,11 @@ export default function PickingItemsPage() {
   const [selectedItem, setSelectedItem] = useState<OrderItem | null>(null);
   const [showModal, setShowModal] = useState(false);
 
-  // Estados para el escáner de códigos QR/barras
-  const [showScanner, setShowScanner] = useState(false);
-  const [scannerError, setScannerError] = useState<string>('');
+    // Estados para el escáner de códigos QR/barras
+    const [showScanner, setShowScanner] = useState(false);
+    const [scannerError, setScannerError] = useState<string>('');
+    const [isScanning, setIsScanning] = useState(false);
+    const [lastScannedValue, setLastScannedValue] = useState<string>('');
 
   // Obtener parámetros de la URL
   const pickingId = searchParams.get('picking');
@@ -163,6 +165,12 @@ export default function PickingItemsPage() {
   // Función para manejar el toggle del escáner
   const handleScannerToggle = () => {
     setShowScanner(!showScanner);
+    if (!showScanner) {
+      // Al abrir el escáner, resetear estados
+      setIsScanning(false);
+      setLastScannedValue('');
+      setScannerError('');
+    }
   };
 
   // Función auxiliar para obtener el estado del item (usada en ordenamiento y otros lugares)
@@ -416,12 +424,9 @@ export default function PickingItemsPage() {
                       <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
                         Ubicación
                       </h3>
-                      <input
-                        type="text"
-                        value={selectedItem.ubicacion}
-                        readOnly
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-gray-100"
-                      />
+                      <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                        {selectedItem.ubicacion}
+                      </p>
                     </div>
                     
                   </div>
@@ -456,10 +461,7 @@ export default function PickingItemsPage() {
                   <MTSButton
                     variant="outline"
                     size="small"
-                    onClick={() => {
-                      setScannedLocation(selectedItem.ubicacion);
-                      validateLocation(selectedItem.ubicacion);
-                    }}
+                    onClick={handleScannerToggle}
                     disabled={validatingLocation}
                     className="px-3"
                   >
@@ -468,10 +470,7 @@ export default function PickingItemsPage() {
                   <MTSButton
                     variant="outline"
                     size="small"
-                    onClick={() => {
-                      setScannedLocation(selectedItem.ubicacion);
-                      validateLocation(selectedItem.ubicacion);
-                    }}
+                    onClick={handleScannerToggle}
                     disabled={validatingLocation}
                     className="px-3"
                   >
@@ -644,13 +643,22 @@ export default function PickingItemsPage() {
 
                 {/* Indicador de estado en la esquina superior derecha */}
                 <div className="absolute top-4 right-4 z-10 bg-black/70 text-white px-3 py-2 rounded-lg flex items-center gap-2">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-sm">Escaneando...</span>
+                  <div className={`w-2 h-2 rounded-full animate-pulse ${
+                    isScanning ? 'bg-green-500' : 'bg-yellow-500'
+                  }`}></div>
+                  <span className="text-sm">
+                    {isScanning ? 'Escaneando...' : 'No escaneado'}
+                  </span>
                 </div>
 
                 {/* Instrucciones en la parte inferior */}
                 <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10 bg-black/70 text-white px-4 py-2 rounded-lg text-center">
                   <p className="text-sm">Apunta el código QR o de barras hacia la mira</p>
+                  {lastScannedValue && (
+                    <p className="text-xs mt-1 text-green-300">
+                      Último escaneado: {lastScannedValue}
+                    </p>
+                  )}
                 </div>
 
                 {/* Overlay oscuro con área de escaneo transparente */}
@@ -659,20 +667,16 @@ export default function PickingItemsPage() {
                 {/* Mira/Crosshair en el centro */}
                 <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
                   <div className="relative">
-                    {/* Área de escaneo transparente */}
-                    <div className="w-64 h-40 bg-transparent border-2 border-white rounded-lg relative shadow-lg">
+                    {/* Área de escaneo transparente - más grande */}
+                    <div className="w-80 h-60 bg-transparent relative">
                       {/* Esquinas de la mira - más grandes y visibles */}
-                      <div className="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
-                      <div className="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
-                      <div className="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
-                      <div className="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-white rounded-br-lg"></div>
+                      <div className="absolute -top-1 -left-1 w-10 h-10 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
+                      <div className="absolute -top-1 -right-1 w-10 h-10 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
+                      <div className="absolute -bottom-1 -left-1 w-10 h-10 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
+                      <div className="absolute -bottom-1 -right-1 w-10 h-10 border-b-4 border-r-4 border-white rounded-br-lg"></div>
                       
                       {/* Punto central con animación */}
                       <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
-                      
-                      {/* Líneas de guía */}
-                      <div className="absolute top-1/2 left-0 w-full h-0.5 bg-white/30 transform -translate-y-1/2"></div>
-                      <div className="absolute top-0 left-1/2 w-0.5 h-full bg-white/30 transform -translate-x-1/2"></div>
                     </div>
                     
                     {/* Texto de instrucción en la mira */}
@@ -687,33 +691,36 @@ export default function PickingItemsPage() {
                   <BarcodeScanner
                     width="100%"
                     height="100%"
-                    onUpdate={async (err: any, result: any) => {
-                      if (result) {
-                        const scannedText = result.text;
-                        showNotification(`Código escaneado: ${scannedText}`, 'success');
-                        setScannerError('');
-                        
-                        // Determinar si es ubicación o artículo basándose en el formato
-                        if (scannedText.includes('LOC') || scannedText.match(/^[A-Z]\d+$/)) {
-                          // Es una ubicación
-                          setScannedLocation(scannedText);
-                          // Validar automáticamente la ubicación escaneada
-                          await validateLocation(scannedText);
-                        } else {
-                          // Es un artículo
-                          setScannedArticle(scannedText);
-                          // Validar automáticamente el artículo escaneado
-                          await validateArticle(scannedText);
-                        }
-                        
-                        // Cerrar el escáner después de escanear exitosamente
-                        setShowScanner(false);
-                      } else if (err) {
-                        if (err.message && !err.message.includes('No MultiFormat Readers')) {
-                          setScannerError(`Error: ${err.message}`);
-                        }
+                  onUpdate={async (err: any, result: any) => {
+                    if (result) {
+                      const scannedText = result.text;
+                      
+                      // Mostrar en consola el valor escaneado
+                      console.log('🔍 Código escaneado:', scannedText);
+                      
+                      // Actualizar estados
+                      setIsScanning(true);
+                      setLastScannedValue(scannedText);
+                      showNotification(`Código escaneado: ${scannedText}`, 'success');
+                      setScannerError('');
+                      
+                      // Por ahora, asumir que es ubicación por defecto
+                      // TODO: Implementar lógica para determinar si es ubicación o artículo
+                      setScannedLocation(scannedText);
+                      await validateLocation(scannedText);
+                      
+                      // Cerrar el escáner después de escanear exitosamente
+                      setShowScanner(false);
+                    } else if (err) {
+                      console.log('❌ Error del escáner:', err);
+                      if (err.message && !err.message.includes('No MultiFormat Readers')) {
+                        setScannerError(`Error: ${err.message}`);
                       }
-                    }}
+                    } else {
+                      // No hay resultado ni error - cámara activa pero no detectando
+                      setIsScanning(false);
+                    }
+                  }}
                     delay={500}
                     facingMode="environment"
                   />
