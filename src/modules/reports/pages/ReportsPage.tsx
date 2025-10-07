@@ -6,7 +6,6 @@ export default function ReportsPage() {
     <AppLayout
       title="Reportes"
       subtitle="Análisis, estadísticas y reportes del sistema"
-      showBackButton
     >
       <div className="space-y-6">
         <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">

@@ -1,7 +1,7 @@
 
 //Desde menu faltan actualizar los iconos
 export interface MTSIconProps {
-  name: 'user' | 'lock' | 'eye' | 'eye-off' | 'search' | 'email' | 'phone' | 'calendar' | 'chevron-down' | 'chevron-up' | 'close' | 'check' | 'warning' | 'info' | 'menu' | 'settings' | 'bell' | 'arrow-left' | 'picking' | 'packing' | 'control' | 'remito' | 'logout' | 'orders' | 'inventory' | 'reports' | 'barcode' | 'qr-code' | 'qr-code-scan';
+  name: 'user' | 'lock' | 'eye' | 'eye-off' | 'search' | 'email' | 'phone' | 'calendar' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'close' | 'check' | 'warning' | 'info' | 'menu' | 'settings' | 'bell' | 'arrow-left' | 'picking' | 'packing' | 'control' | 'remito' | 'logout' | 'orders' | 'inventory' | 'reports' | 'barcode' | 'qr-code' | 'qr-code-scan' | 'archive-box' | 'undo' | 'back';
   size?: 'small' | 'medium' | 'large';
   variant?: 'outline' | 'solid';
   className?: string;
@@ -209,6 +209,23 @@ export function MTSIcon({
             d="m4.5 15.75 7.5-7.5 7.5 7.5"
           />
         );
+      case 'chevron-right':
+        if (variant === 'solid') {
+          return (
+            <path
+              fillRule="evenodd"
+              d="M16.28 11.47a.75.75 0 0 1 0 1.06l-7.5 7.5a.75.75 0 0 1-1.06-1.06L14.69 12 7.72 5.03a.75.75 0 0 1 1.06-1.06l7.5 7.5Z"
+              clipRule="evenodd"
+            />
+          );
+        }
+        return (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="m8.25 4.5 7.5 7.5-7.5 7.5"
+          />
+        );
       case 'close':
         return (
           <path
@@ -342,11 +359,10 @@ export function MTSIcon({
         );
       case 'remito':
         return (
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
-          />
+          <>
+            <path d="M7.5 3.375c0-1.036.84-1.875 1.875-1.875h.375a3.75 3.75 0 0 1 3.75 3.75v1.875C13.5 8.161 14.34 9 15.375 9h1.875A3.75 3.75 0 0 1 21 12.75v3.375C21 17.16 20.16 18 19.125 18h-9.75A1.875 1.875 0 0 1 7.5 16.125V3.375Z" />
+            <path d="M15 5.25a5.23 5.23 0 0 0-1.279-3.434 9.768 9.768 0 0 1 6.963 6.963A5.23 5.23 0 0 0 17.25 7.5h-1.875A.375.375 0 0 1 15 7.125V5.25ZM4.875 6H6v10.125A3.375 3.375 0 0 0 9.375 19.5H16.5v1.125c0 1.035-.84 1.875-1.875 1.875h-9.75A1.875 1.875 0 0 1 3 20.625V7.875C3 6.839 3.84 6 4.875 6Z" />
+          </>
         );
       case 'logout':
         return (
@@ -401,6 +417,22 @@ export function MTSIcon({
             <path d="M9 2h5v5H9zm1 1v3h3V3zM8 8v2h1v1H8v1h2v-2h1v2h1v-1h2v-1h-3V8zm2 2H9V9h1zm4 2h-1v1h-2v1h3zm-4 2v-1H8v1z"/>
             <path d="M12 9h2V8h-2z"/>
           </>
+        );
+      case 'undo':
+        return (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M3 10h10a8 8 0 0 1 0 16H3M3 10l4-4m-4 4l4 4"
+          />
+        );
+      case 'back':
+        return (
+          <path
+            fillRule="evenodd"
+            d="M9.53 2.47a.75.75 0 0 1 0 1.06L4.81 8.25H15a6.75 6.75 0 0 1 0 13.5h-3a.75.75 0 0 1 0-1.5h3a5.25 5.25 0 1 0 0-10.5H4.81l4.72 4.72a.75.75 0 1 1-1.06 1.06l-6-6a.75.75 0 0 1 0-1.06l6-6a.75.75 0 0 1 1.06 0Z"
+            clipRule="evenodd"
+          />
         );
       default:
         return (

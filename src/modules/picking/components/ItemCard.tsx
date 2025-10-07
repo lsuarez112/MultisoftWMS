@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTheme } from '@/theme/ThemeContext';
-import { MTSCard, MTSCardContent, MTSBadge, MTSIcon } from '@/components';
+import { MTSCard, MTSCardContent, MTSBadge } from '@/components';
 
 export interface OrderItem {
   id: string;
@@ -14,6 +14,9 @@ export interface OrderItem {
   pickingStatus: string;
   deposito: string;
   marca?: string;
+  observation?: string; // Observación del item
+  calculatedStock?: number; // Stock existente del artículo
+  hasPriority?: boolean; // Indica si el item tiene prioridad
 }
 
 interface ItemCardProps {
@@ -60,7 +63,11 @@ export const ItemCard: React.FC<ItemCardProps> = ({ item, onClick }) => {
     <MTSCard
       variant="elevated"
       padding="medium"
-      className="cursor-pointer hover:shadow-lg transition-all duration-200"
+      className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
+        item.hasPriority 
+          ? 'border-orange-300 bg-orange-50 ring-1 ring-orange-100' 
+          : 'border-gray-200'
+      }`}
       onClick={() => onClick(item)}
     >
       <MTSCardContent>
@@ -68,9 +75,16 @@ export const ItemCard: React.FC<ItemCardProps> = ({ item, onClick }) => {
           {/* Header con código y estado */}
           <div className="flex justify-between items-start">
             <div>
-              <h3 className="font-bold text-lg" style={{ color: theme.palette.text.primary }}>
-                {item.codigo}
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-lg" style={{ color: theme.palette.text.primary }}>
+                  {item.codigo}
+                </h3>
+                {item.hasPriority && (
+                  <MTSBadge variant="warning" size="small">
+                    PRIORIDAD
+                  </MTSBadge>
+                )}
+              </div>
               <p className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
                 {item.nombre}
               </p>

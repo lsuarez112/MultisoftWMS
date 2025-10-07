@@ -78,12 +78,33 @@ export interface PickingConfigPayload {
   moduleKey?: number;
   documentTypes: string[];
   prepareState: string;
-  pickingState: string;
   dateFrom?: string;
   daysFromCurrent?: string;
   dateTo?: string;
   daysToCurrent?: string;
   prefijoPicking?: string;
+  consultarFaltanteSoloDepositoAsignado?: boolean;
+  permitirPickearMasQueIndicada?: boolean;
+  consolidarDocumentos?: boolean;
+  zonasPrioridadPickeo?: string[];
+  clientesPrioridadPickeo?: string[];
+}
+
+export interface PickingControlConfigPayload {
+  moduleKey?: number;
+  controlarPickings: boolean;
+  controlState?: string;
+}
+
+// Interfaces para configuración de packing/armado
+export interface PackingConfigPayload {
+  moduleKey?: number;
+  buildState: string;
+  processState?: string;
+  dateFrom?: string;
+  daysFromCurrent?: string;
+  dateTo?: string;
+  daysToCurrent?: string;
 }
 
 export interface PickingConfigResponse {
@@ -93,12 +114,79 @@ export interface PickingConfigResponse {
     moduleKey?: number;
     documentTypes?: string[];
     prepareState?: string;
-    pickingState?: string;
     dateFrom?: string;
     daysFromCurrent?: string;
     dateTo?: string;
     daysToCurrent?: string;
     prefijoPicking?: string;
+    consultarFaltanteSoloDepositoAsignado?: boolean;
+    permitirPickearMasQueIndicada?: boolean;
+    consolidarDocumentos?: boolean;
+    zonasPrioridadPickeo?: string[];
+    clientesPrioridadPickeo?: string[];
+  };
+  [k: string]: unknown;
+}
+
+export interface PickingControlConfigResponse {
+  status: 'OK' | 'SUCCESS' | 'ERROR' | string;
+  statusMsg?: string;
+  data?: {
+    moduleKey?: number;
+    controlarPickings?: boolean;
+    controlState?: string;
+  };
+  [k: string]: unknown;
+}
+
+export interface PackingConfigResponse {
+  status: 'OK' | 'SUCCESS' | 'ERROR' | string;
+  statusMsg?: string;
+  data?: {
+    moduleKey?: number;
+    buildState?: string;
+    processState?: string;
+    dateFrom?: string;
+    daysFromCurrent?: string;
+    dateTo?: string;
+    daysToCurrent?: string;
+  };
+  [k: string]: unknown;
+}
+
+export interface PackingControlConfigPayload {
+  moduleKey?: number;
+  controlState?: string;
+  documentType?: string;
+  documentPrefix?: string;
+  controlledDocumentState?: string;
+}
+
+export interface PackingControlConfigResponse {
+  status: 'OK' | 'SUCCESS' | 'ERROR' | string;
+  statusMsg?: string;
+  data?: {
+    moduleKey?: number;
+    controlState?: string;
+    documentType?: string;
+    documentPrefix?: string;
+    controlledDocumentState?: string;
+  };
+  [k: string]: unknown;
+}
+
+// Interfaces para configuración de remitos
+export interface RemitoConfigPayload {
+  moduleKey?: number;
+  documentPrefix?: number;
+}
+
+export interface RemitoConfigResponse {
+  status: 'OK' | 'SUCCESS' | 'ERROR' | string;
+  statusMsg?: string;
+  data?: {
+    moduleKey?: number;
+    documentPrefix?: number;
   };
   [k: string]: unknown;
 }
@@ -111,6 +199,7 @@ export interface User {
   level: number;
   deposit: string;
   locations: string;
+  asignatedDeposit?: string;
 }
 
 export interface UsersResponse {
@@ -150,9 +239,42 @@ export interface DepositosResponse {
   [k: string]: unknown;
 }
 
+// Interfaces para zonas y clientes
+export interface Zona {
+  id: string;
+  desc: string;
+}
+
+export interface Cliente {
+  id: string;
+  desc: string;
+}
+
+export interface ZonasResponse {
+  status: string;
+  statusMsg?: string;
+  data?: {
+    zones: Zona[];
+  };
+  [k: string]: unknown;
+}
+
+export interface ClientesResponse {
+  status: string;
+  statusMsg?: string;
+  data?: {
+    clients: Cliente[];
+  };
+  [k: string]: unknown;
+}
+
 export const SettingsAPI = {
   getTiposDocumentos() {
     return http.get<TiposDocumentosResponse>('/config/tipos-documentos');
+  },
+
+  getTiposDocumentosGenerar() {
+    return http.get<TiposDocumentosResponse>('/config/tipos-documentos-generar');
   },
   
   getEstadosDocumentos() {
@@ -167,6 +289,14 @@ export const SettingsAPI = {
     return http.post<PickingConfigResponse>('/config/picking', payload);
   },
 
+  getPickingControlConfig() {
+    return http.get<PickingControlConfigResponse>('/config/picking-control');
+  },
+
+  savePickingControlConfig(payload: PickingControlConfigPayload) {
+    return http.post<PickingControlConfigResponse>('/config/picking-control', payload);
+  },
+
   getUsers() {
     return http.get<UsersResponse>('/config/users');
   },
@@ -177,10 +307,43 @@ export const SettingsAPI = {
 
   updateUserDestiny(payload: {
     user: number;
-    destiny: 'deposit' | 'location';
+    destiny: 'deposit' | 'asignatedDeposit' | 'location';
     deposit?: string;
     location?: string;
   }) {
     return http.post<any>('/config/user-destiny', payload);
+  },
+
+  getPackingConfig() {
+    return http.get<PackingConfigResponse>('/config/packing');
+  },
+
+  savePackingConfig(payload: PackingConfigPayload) {
+    return http.post<PackingConfigResponse>('/config/packing', payload);
+  },
+
+  getPackingControlConfig() {
+    return http.get<PackingControlConfigResponse>('/config/packing-control');
+  },
+
+  savePackingControlConfig(payload: PackingControlConfigPayload) {
+    return http.post<PackingControlConfigResponse>('/config/packing-control', payload);
+  },
+
+  getRemitoConfig() {
+    return http.get<RemitoConfigResponse>('/config/remitos');
+  },
+
+  saveRemitoConfig(payload: RemitoConfigPayload) {
+    return http.post<RemitoConfigResponse>('/config/remitos', payload);
+  },
+
+  // Funciones para zonas y clientes
+  getZonas() {
+    return http.get<ZonasResponse>('/config/zones');
+  },
+
+  getClientes() {
+    return http.get<ClientesResponse>('/config/clients');
   }
 };

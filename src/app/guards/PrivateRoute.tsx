@@ -15,7 +15,7 @@ export default function PrivateRoute({ children }: { children: React.ReactNode }
         // Si el backend retorna OK, permitir acceso
         setStatus(response.status === 'OK' ? 'ok' : 'nope');
       })
-      .catch(error => {
+      .catch(() => {
         if (!mounted) return;
         setStatus('nope');
       });
@@ -27,7 +27,7 @@ export default function PrivateRoute({ children }: { children: React.ReactNode }
   }
 
   if (status === 'nope') {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return <Navigate to="/loginPage" replace state={{ from: location }} />;
   }
 
   return <>{children}</>;

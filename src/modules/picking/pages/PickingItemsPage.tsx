@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/theme/ThemeContext';
 import {
   MTSCard,
   MTSCardContent,
   MTSButton,
   MTSBadge,
+  MTSInput,
   AppLayout,
-  MTSIcon
+  MTSIcon,
+  MTSScanner
 } from '@/components';
 import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
@@ -18,17 +20,520 @@ import BarcodeScanner from 'react-qr-barcode-scanner';
 // Estado inicial vacío para los items
 const initialItems: OrderItem[] = [];
 
+// Componente ItemModal extraído para evitar re-renderizados
+interface ItemModalProps {
+  selectedItem: OrderItem | null;
+  scannedLocation: string;
+  setScannedLocation: (value: string) => void;
+  scannedQuantity: number;
+  setScannedQuantity: (value: number) => void;
+  itemObservation: string;
+  setItemObservation: (value: string) => void;
+  locationValidated: boolean;
+  articleValidated: boolean;
+  validatingLocation: boolean;
+  validatingArticle: boolean;
+  theme: any;
+  showScanner: boolean;
+  scannerMode: 'location' | 'article' | null;
+  isScanning: boolean;
+  lastScannedValue: string;
+  scannerError: string;
+  pickingId: string | null;
+  permitirPickearMasQueIndicada: boolean;
+  handleScannerToggle: (mode?: 'location' | 'article') => void;
+  handleCloseModal: () => void;
+  validateLocation: (location: string) => Promise<boolean>;
+  validateArticle: (article: string) => Promise<boolean>;
+  savePickedItem: () => Promise<boolean>;
+  setIsScanning: (value: boolean) => void;
+  setLastScannedValue: (value: string) => void;
+  setScannerError: (value: string) => void;
+  setShowScanner: (value: boolean) => void;
+  setScannerMode: (value: 'location' | 'article' | null) => void;
+  showNotification: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
+}
+
+const ItemModal = React.memo(({ 
+  selectedItem, 
+  scannedLocation, 
+  setScannedLocation, 
+  scannedQuantity, 
+  setScannedQuantity, 
+  itemObservation, 
+  setItemObservation, 
+  locationValidated, 
+  articleValidated, 
+  validatingLocation, 
+  validatingArticle, 
+  theme, 
+  showScanner, 
+  scannerMode, 
+  isScanning, 
+  lastScannedValue, 
+  scannerError, 
+  pickingId, 
+  permitirPickearMasQueIndicada,
+  handleScannerToggle, 
+  handleCloseModal, 
+  validateLocation, 
+  validateArticle, 
+  savePickedItem,
+  setIsScanning,
+  setLastScannedValue,
+  setScannerError,
+  setShowScanner,
+  setScannerMode,
+  showNotification 
+}: ItemModalProps) => {
+  if (!selectedItem) return null;
+
+  // Lógica de habilitación progresiva
+  const isArticleEnabled = locationValidated;
+  
+  // Lógica para el botón Aceptar y mensaje de cantidad
+  const isAcceptEnabled = locationValidated; // Se habilita después de escanear ubicación
+  const isQuantityInsufficient = locationValidated && scannedQuantity > 0 && scannedQuantity < selectedItem.cantidad && !permitirPickearMasQueIndicada;
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
+      <div className="bg-white rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          {/* Header con fecha y hora */}
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h2 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
+                Fecha y Hora de Picking
+              </h2>
+              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+                {new Date().toLocaleString('es-ES')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleCloseModal}
+                className="text-gray-500 hover:text-gray-700 transition-colors"
+              >
+                <MTSIcon name="close" size="medium" />
+              </button>
+            </div>
+          </div>
+
+          {/* Información del Item - Panel superior */}
+          <div className="bg-gray-50 rounded-lg mb-6">
+            <div className="space-y-2">
+                <div>
+                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                    Descripción
+                  </h3>
+                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                    {selectedItem.descripcion}
+                  </p>
+                </div>
+                
+                <div>
+                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                    Código
+                  </h3>
+                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                    {selectedItem.codigo}
+                  </p>
+                </div>
+                
+                <div>
+                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                    Cantidad a Pickear
+                  </h3>
+                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                    {selectedItem.cantidad} unidades
+                  </p>
+                </div>
+                
+                <div>
+                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
+                    Ubicación
+                  </h3>
+                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
+                    {selectedItem.ubicacion || 'Sin ubicación'}
+                  </p>
+                </div>
+            </div>
+          </div>
+
+          {/* Controles de escaneo */}
+          <div className="space-y-4">
+            {/* Escanear Ubicación */}
+            <div>
+              <label className="block text-sm font-medium mb-2 gap-2" style={{ color: theme.palette.text.primary }}>
+                Escanee Ubicación 
+                {validatingLocation && <span className="text-blue-600">⏳</span>}
+                {locationValidated && !validatingLocation && <span className="text-green-600">✓</span>}
+              </label>
+              <div className="flex gap-2">
+                <MTSInput
+                  value={scannedLocation}
+                  onChange={(e) => {
+                    setScannedLocation(e.target.value);
+                  }}
+                  onBlur={(e) => {
+                    // Validar automáticamente al salir del campo si hay valor
+                    if (e.target.value && !scannerMode) {
+                      validateLocation(e.target.value);
+                    }
+                  }}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' || e.charCode === 13) {
+                      e.preventDefault();
+                      if (scannedLocation && !scannerMode) {
+                        validateLocation(scannedLocation);
+                        // Salir del foco para evitar doble validación
+                        e.currentTarget.blur();
+                      }
+                    }
+                  }}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (scannedLocation && !scannerMode) {
+                          validateLocation(scannedLocation);
+                        }
+                      }}
+                      disabled={validatingLocation || !scannedLocation.trim()}
+                      className="p-1 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Validar ubicación"
+                    >
+                      <MTSIcon 
+                        name="check" 
+                        size="small" 
+                        className={validatingLocation ? "animate-spin" : ""}
+                      />
+                    </button>
+                  }
+                  placeholder="Escanee o escriba Ubicación (Enter para validar)"
+                  size="small"
+                  fullWidth
+                  className={`${
+                    validatingLocation
+                      ? 'border-blue-300 bg-blue-50'
+                      : locationValidated
+                        ? 'border-green-500 bg-green-50'
+                        : ''
+                  }`}
+                />
+                <MTSButton
+                  variant="outline"
+                  size="small"
+                  onClick={() => handleScannerToggle('location')}
+                  disabled={validatingLocation}
+                  className="px-3"
+                >
+                  <MTSIcon name="barcode" size="small" />
+                </MTSButton>
+                <MTSButton
+                  variant="outline"
+                  size="small"
+                  onClick={() => handleScannerToggle('location')}
+                  disabled={validatingLocation}
+                  className="px-3"
+                >
+                  <MTSIcon name="qr-code-scan" size="small" />
+                </MTSButton>
+              </div>
+            </div>
+
+            {/* Cantidad Escaneada */}
+            <div>
+              <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                Cantidad Escaneada
+                {validatingArticle && <span className="text-blue-600">⏳</span>}
+                {articleValidated && !validatingArticle && <span className="text-green-600">✓</span>}
+              </label>
+              <div className="flex gap-2">
+                <MTSInput
+                  type="number"
+                  value={scannedQuantity.toString()}
+                  readOnly
+                  disabled={!locationValidated}
+                  size="small"
+                  fullWidth
+                  className={`${
+                    !locationValidated 
+                      ? 'border-gray-200 bg-gray-100 text-gray-400' 
+                      : 'border-gray-300 bg-gray-50 text-gray-700'
+                  }`}
+                />
+                <div className="flex gap-1">
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      const maxQuantity = permitirPickearMasQueIndicada ? Infinity : selectedItem.cantidad;
+                      const newQuantity = Math.min(scannedQuantity + 1, maxQuantity);
+                      setScannedQuantity(newQuantity);
+                    }}
+                    disabled={!locationValidated || (!permitirPickearMasQueIndicada && scannedQuantity >= selectedItem.cantidad)}
+                    className="px-3"
+                  >
+                    +
+                  </MTSButton>
+                  <MTSButton
+                    variant="outline"
+                    size="small"
+                    onClick={() => {
+                      const newQuantity = Math.max(scannedQuantity - 1, 0);
+                      setScannedQuantity(newQuantity);
+                    }}
+                    disabled={!locationValidated || scannedQuantity <= 0}
+                    className="px-3"
+                  >
+                    -
+                  </MTSButton>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                {!locationValidated 
+                  ? "Complete la validación de ubicación primero"
+                  : selectedItem.cantidadPicked > 0
+                    ? `Cantidad requerida: ${selectedItem.cantidad} unidades (Ya piqueado: ${selectedItem.cantidadPicked})`
+                    : `Cantidad requerida: ${selectedItem.cantidad} unidades`
+                }
+              </p>
+            </div>
+
+            {/* Botones de escaneo de artículo */}
+            <div className="flex gap-2 justify-center">
+              <MTSButton
+                variant="outline"
+                size="small"
+                onClick={() => handleScannerToggle('article')}
+                disabled={!isArticleEnabled || validatingArticle}
+                className="flex items-center gap-2 flex-1"
+              >
+                <MTSIcon name="barcode" size="small" />
+                Código de Barras
+              </MTSButton>
+              <MTSButton
+                variant="outline"
+                size="small"
+                onClick={() => handleScannerToggle('article')}
+                disabled={!isArticleEnabled || validatingArticle}
+                className="flex items-center gap-2 flex-1"
+              >
+                <MTSIcon name="qr-code-scan" size="small" />
+                QR Code
+              </MTSButton>
+            </div>
+
+            {/* Observación del Artículo */}
+            <div>
+              <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                Observación del Artículo
+              </label>
+              <textarea
+                key={`observation-${selectedItem.id}`}
+                value={itemObservation}
+                onChange={(e) => {
+                  setItemObservation(e.target.value);
+                }}
+                onBlur={() => {
+                  // Validación adicional si es necesaria
+                }}
+                onKeyPress={() => {
+                  // No hacer preventDefault aquí para permitir salto de línea en textarea
+                }}
+                placeholder={locationValidated ? "Agregar observaciones... (Ctrl+Enter para guardar)" : "Complete la validación de ubicación primero"}
+                rows={3}
+                disabled={!locationValidated}
+                className={`w-full px-3 py-2 border rounded-md text-sm resize-none ${
+                  !locationValidated 
+                    ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed' 
+                    : 'border-gray-300 cursor-text'
+                }`}
+              />
+            </div>
+          </div>
+
+          {/* Mensaje de cantidad insuficiente */}
+          {isQuantityInsufficient && (
+            <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <p className="text-sm text-yellow-800">
+                ⚠️ Cantidad escaneada ({scannedQuantity}) menor a la solicitada ({selectedItem.cantidad})
+              </p>
+            </div>
+          )}
+
+          {/* Botones de acción */}
+          <div className="flex justify-end gap-3 mt-6">
+            <MTSButton
+              variant="outline"
+              onClick={handleCloseModal}
+              disabled={validatingLocation || validatingArticle}
+            >
+              Cancelar
+            </MTSButton>
+            <MTSButton
+              variant="primary"
+              onClick={savePickedItem}
+              disabled={!isAcceptEnabled || validatingLocation || validatingArticle}
+            >
+              Aceptar
+            </MTSButton>
+          </div>
+        </div>
+
+        {/* Modal de escáner en pantalla completa */}
+        {showScanner && (
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* Botón de cerrar en la esquina superior izquierda */}
+            <button
+              onClick={() => handleScannerToggle()}
+              className="absolute top-4 left-4 z-10 w-12 h-12 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center transition-colors duration-200 shadow-lg"
+              aria-label="Cerrar escáner"
+            >
+              <MTSIcon name="close" size="medium" />
+            </button>
+
+            {/* Header con información del modo */}
+            <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10">
+              <div className="bg-white/90 backdrop-blur-sm rounded-lg px-4 py-2 shadow-lg">
+                <h3 className="text-lg font-semibold text-gray-800">
+                  {scannerMode === 'location' ? 'Escaneando Ubicación' : 'Escaneando Artículo'}
+                </h3>
+                <p className="text-sm text-gray-600">
+                  {scannerMode === 'location' 
+                    ? 'Apunte la cámara hacia el código de la ubicación' 
+                    : 'Apunte la cámara hacia el código del artículo'}
+                </p>
+              </div>
+            </div>
+
+            {/* Indicador de estado de escaneo */}
+            {isScanning && (
+              <div className="absolute top-20 left-1/2 transform -translate-x-1/2 z-10">
+                <div className="bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg">
+                  <p className="text-sm font-medium">✅ Código detectado: {lastScannedValue}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Error del escáner */}
+            {scannerError && (
+              <div className="absolute top-20 left-1/2 transform -translate-x-1/2 z-10">
+                <div className="bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg">
+                  <p className="text-sm font-medium">❌ {scannerError}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Mira de escaneo centrada */}
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10">
+              <div className="relative">
+                {/* Marco de la mira */}
+                <div className="w-64 h-64 border-4 border-white rounded-lg shadow-2xl">
+                  {/* Esquinas de la mira */}
+                  <div className="absolute -top-1 -left-1 w-10 h-10 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
+                  <div className="absolute -top-1 -right-1 w-10 h-10 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
+                  <div className="absolute -bottom-1 -left-1 w-10 h-10 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
+                  <div className="absolute -bottom-1 -right-1 w-10 h-10 border-b-4 border-r-4 border-white rounded-br-lg"></div>
+                  
+                  {/* Punto central con animación */}
+                  <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
+                </div>
+                
+                {/* Texto de instrucción en la mira */}
+                <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-white text-center">
+                  <p className="text-sm font-medium">Apunta aquí</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Cámara de fondo */}
+            <div className="absolute inset-0">
+              <BarcodeScanner
+                width="100%"
+                height="100%"
+              onUpdate={async (err: any, result: any) => {
+                if (result) {
+                  const scannedText = result.text;
+                  
+                  // Mostrar en consola el valor escaneado
+                  
+                  // Actualizar estados
+                  setIsScanning(true);
+                  setLastScannedValue(scannedText);
+                  setScannerError('');
+                  
+                  // Manejar según el modo del escáner
+                  if (scannerMode === 'location') {
+                    // 1) Colocar el valor en el input de ubicación
+                    setScannedLocation(scannedText);
+                    
+                    // 2) Ejecutar el endpoint de validación
+                    const isValid = await validateLocation(scannedText);
+                    
+                    // 3) Los controles de artículo se habilitarán automáticamente si la validación es exitosa
+                    
+                    // Cerrar el escáner después de escanear ubicación
+                    setShowScanner(false);
+                    setScannerMode(null);
+                    
+                  } else if (scannerMode === 'article') {
+                    // Solo escanear artículo si la ubicación ya está validada
+                    if (!locationValidated) {
+                      showNotification('⚠️ Primero debe escanear la ubicación', 'warning');
+                      return;
+                    }
+                    
+                    // Escanear artículo y validar cantidad
+                    const isValid = await validateArticle(scannedText);
+                    
+                    // Cerrar el escáner después de escanear artículo
+                    setShowScanner(false);
+                    setScannerMode(null);
+                    
+                  } else {
+                    // Modo por defecto (ubicación) - solo si no hay modo específico
+                    setScannedLocation(scannedText);
+                    await validateLocation(scannedText);
+                    
+                    // Cerrar el escáner después de escanear
+                    setShowScanner(false);
+                    setScannerMode(null);
+                  }
+                  
+                } else if (err) {
+                  if (err.message && !err.message.includes('No MultiFormat Readers')) {
+                    setScannerError(`Error: ${err.message}`);
+                  }
+                } else {
+                  // No hay resultado ni error - cámara activa pero no detectando
+                  setIsScanning(false);
+                }
+              }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
 interface OrderInfo {
   numero: string;
   cliente: string;
   fecha: string;
   estado: string;
   totalItems: number;
-  itemsCompletados: number;
+  itemsCompletados: number; // Ahora representa cantidad total piqueada
+  cantidadTotalSolicitada: number; // Nueva propiedad para el total solicitado
+  location?: string; // Ubicación del picking
 }
 
 export default function PickingItemsPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const { showNotification, NotificationComponent } = useNotification();
 
@@ -39,15 +544,28 @@ export default function PickingItemsPage() {
   const [selectedItem, setSelectedItem] = useState<OrderItem | null>(null);
   const [showModal, setShowModal] = useState(false);
 
-    // Estados para el escáner de códigos QR/barras
-    const [showScanner, setShowScanner] = useState(false);
-    const [scannerError, setScannerError] = useState<string>('');
-    const [isScanning, setIsScanning] = useState(false);
-    const [lastScannedValue, setLastScannedValue] = useState<string>('');
+  // Estados para el escáner de códigos QR/barras
+  const [showScanner, setShowScanner] = useState(false);
+  const [scannerError, setScannerError] = useState<string>('');
+  const [isScanning, setIsScanning] = useState(false);
+  const [lastScannedValue, setLastScannedValue] = useState<string>('');
+  const [scannerMode, setScannerMode] = useState<'location' | 'article' | null>(null);
+
+  // Estados para los controles de escaneo (movidos fuera del modal para que persistan)
+  const [scannedLocation, setScannedLocation] = useState('');
+  const [scannedQuantity, setScannedQuantity] = useState(0); // Cantidad escaneada (informativa)
+  const [itemObservation, setItemObservation] = useState('');
+  const [locationValidated, setLocationValidated] = useState(false);
+  const [articleValidated, setArticleValidated] = useState(false);
+  const [validatingLocation, setValidatingLocation] = useState(false);
+  const [validatingArticle, setValidatingArticle] = useState(false);
+
+  // Estado para la configuración de permitir pickear más que la indicada
+  const [permitirPickearMasQueIndicada, setPermitirPickearMasQueIndicada] = useState<boolean>(false);
+  
 
   // Obtener parámetros de la URL
   const pickingId = searchParams.get('picking');
-  const documentos = searchParams.get('documentos');
 
   // Estados para el flujo de carga de datos
   const [showItemLoaders, setShowItemLoaders] = useState(true);
@@ -55,6 +573,164 @@ export default function PickingItemsPage() {
   // Estados para ordenamiento
   const [sortField, setSortField] = useState<'ubicacion' | 'codigo' | 'cantidad' | 'estado' | 'deposito' | 'marca'>('ubicacion');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  // Estados para modales de confirmación
+  const [showConfirmFinish, setShowConfirmFinish] = useState(false);
+  const [showConfirmCancel, setShowConfirmCancel] = useState(false);
+
+  // Estados para la ubicación de armado
+  const [assemblyLocation, setAssemblyLocation] = useState('');
+  const [showAssemblyScanner, setShowAssemblyScanner] = useState(false);
+  const [assemblyScannerMode, setAssemblyScannerMode] = useState<'barcode' | 'qr' | null>(null);
+  const [assemblyScannerError, setAssemblyScannerError] = useState<string>('');
+  const [isAssemblyScanning, setIsAssemblyScanning] = useState(false);
+
+  // Funciones para manejar confirmaciones
+  const handleConfirmFinish = async () => {
+    if (!pickingId) {
+      showNotification('Error: No hay picking ID disponible', 'error');
+      setShowConfirmFinish(false);
+      return;
+    }
+
+    // Validar que se haya ingresado la ubicación de armado
+    if (!assemblyLocation.trim()) {
+      showNotification('Debe ingresar la ubicación de armado', 'warning');
+      setShowConfirmFinish(false);
+      return;
+    }
+
+    try {
+      // Extraer prefijo y número del pickingId (formato: "prefix-number")
+      const [prefix, number] = pickingId.split('-');
+      
+      if (!prefix || !number) {
+        showNotification('Error: Formato de picking ID inválido', 'error');
+        setShowConfirmFinish(false);
+        return;
+      }
+
+
+      const response = await API.picking.closePicking({ 
+        prefix, 
+        number, 
+        pickingLocation: assemblyLocation.trim() 
+      });
+
+      if (response.status === 'OK') {
+        showNotification('Picking finalizado exitosamente', 'success');
+        
+        // Cerrar el modal de confirmación
+        setShowConfirmFinish(false);
+        
+        // Redirigir a la página de picking después de 2 segundos
+        setTimeout(() => {
+          navigate('/pickingPage');
+        }, 2000);
+      } else {
+        showNotification(response.statusMsg || 'Error al finalizar el picking', 'error');
+        setShowConfirmFinish(false);
+      }
+    } catch (error) {
+      console.error('❌ Error al cerrar picking:', error);
+      showNotification('Error de conexión al finalizar el picking', 'error');
+      setShowConfirmFinish(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!pickingId) {
+      showNotification('Error: No hay picking ID disponible', 'error');
+      setShowConfirmCancel(false);
+      return;
+    }
+
+    try {
+      // Extraer prefijo y número del pickingId (formato: "prefix-number")
+      const [prefix, number] = pickingId.split('-');
+      
+      if (!prefix || !number) {
+        showNotification('Error: Formato de picking ID inválido', 'error');
+        setShowConfirmCancel(false);
+        return;
+      }
+
+
+      const response = await API.picking.cancelPicking({ prefix, number });
+
+      if (response.status === 'OK') {
+        showNotification('Picking cancelado exitosamente', 'success');
+        
+        // Cerrar el modal de confirmación
+        setShowConfirmCancel(false);
+        
+        // Redirigir a la página de picking después de 2 segundos
+        setTimeout(() => {
+          navigate('/pickingPage');
+        }, 2000);
+      } else {
+        showNotification(response.statusMsg || '❌ Error al cancelar el picking', 'error');
+        setShowConfirmCancel(false);
+      }
+    } catch (error) {
+      console.error('❌ Error al cancelar picking:', error);
+      showNotification('❌ Error de conexión al cancelar el picking', 'error');
+      setShowConfirmCancel(false);
+    }
+  };
+
+  // Función para manejar el botón "Copiar Mensaje"
+  const handleCopyMessage = async () => {
+    try {
+      if (!pickingId) {
+        showNotification('Error: No hay picking ID disponible', 'error');
+        return;
+      }
+
+      // Extraer prefijo y número del pickingId (formato: "prefix-number")
+      const [prefix, number] = pickingId.split('-');
+      
+      if (!prefix || !number) {
+        showNotification('Error: Formato de picking ID inválido', 'error');
+        return;
+      }
+
+      const response = await API.picking.getPickingInformation(prefix, number);
+
+      if (response.status === 'OK' && response.data?.items) {
+        // Generar mensaje de faltante
+        const message = API.picking.generateShortageMessage(response.data.items);
+        
+        // Copiar al portapapeles
+        await API.picking.copyToClipboard(message);
+        
+        // Mostrar mensaje de éxito
+        showNotification('Mensaje de faltante copiado al portapapeles', 'success');
+      } else {
+        showNotification('Error: No se pudo obtener la información del picking', 'error');
+      }
+    } catch (error) {
+      console.error('❌ Error al obtener información del picking:', error);
+      showNotification('Error al procesar la información del picking', 'error');
+    }
+  };
+
+  // Función para cargar configuración del usuario
+  const cargarConfiguracionUsuario = async () => {
+    try {
+      const response = await API.auth.me();
+      if (response.status === 'OK' && response.user?.picking?.permitirPickearMasQueIndicada !== undefined) {
+        setPermitirPickearMasQueIndicada(response.user.picking.permitirPickearMasQueIndicada);
+      }
+    } catch (error) {
+      console.error('Error al cargar configuración del usuario:', error);
+    }
+  };
+
+  // useEffect: Cargar configuración del usuario al montar el componente
+  useEffect(() => {
+    cargarConfiguracionUsuario();
+  }, []);
 
   // useEffect: Cargar datos de picking cuando el componente se monta
   useEffect(() => {
@@ -96,27 +772,76 @@ export default function PickingItemsPage() {
             fecha: pickingConsolidado.fecha ? new Date(pickingConsolidado.fecha).toLocaleDateString('es-ES') : new Date().toLocaleDateString('es-ES'),
             estado: pickingConsolidado.estado || 'En Pickeo',
             totalItems: pickingConsolidado.totalItems || 0,
-            itemsCompletados: 0 // Por ahora en 0, se puede calcular después
+            itemsCompletados: 0, // Se calculará después de procesar los items
+            cantidadTotalSolicitada: 0, // Se calculará después de procesar los items
+            location: pickingConsolidado.location
           });
 
           // Convertir itemsConsolidados a OrderItem[] para setItems
           if (pickingConsolidado.itemsConsolidados && pickingConsolidado.itemsConsolidados.length > 0) {
-            const itemsReales = pickingConsolidado.itemsConsolidados.map(item => ({
-              id: `${item.code}-${item.alternativeCode || 'ALT'}-${item.brand || 'PROV'}`,
-              codigo: item.code,
-              nombre: item.description,
-              descripcion: item.description,
-              cantidad: item.quantity,
-              cantidadPicked: 0, // Por ahora en 0, se puede implementar después
-              ubicacion: item.location,
-              estado: 'Activo', // Por defecto, se puede obtener del backend después
-              pickingStatus: 'Pendiente', // Por defecto, se puede obtener del backend después
-              deposito: item.deposit,
-              marca: item.brand
-            }));
+            
+            const itemsReales = pickingConsolidado.itemsConsolidados.map(item => {
+              // Buscar el item original en los documentos para obtener datos de picking
+              let pickedQuantity = 0;
+              let observation = '';
+              let calculatedStock = 0;
+              
+              // Buscar en todos los documentos para encontrar el item con datos de picking
+              let hasPriority = false;
+              for (const doc of pickingConsolidado.documentos) {
+                const foundItems = doc.items.filter(detail => detail.code === item.code);
+                if (foundItems.length > 0) {
+                  // Buscar el primer registro que tenga observación o cantidad piqueada
+                  const itemWithData = foundItems.find(detail => 
+                    (detail.pickingObs && detail.pickingObs.trim() !== '') || 
+                    (detail.picked && detail.picked > 0)
+                  ) || foundItems[0]; // Si no hay ninguno con datos, tomar el primero
+                  
+                  pickedQuantity = itemWithData.picked || 0;
+                  observation = itemWithData.pickingObs || '';
+                  calculatedStock = itemWithData.calculatedStock || 0;
+                  hasPriority = itemWithData.hasPriority || false;
+                  
+                  break; // Usar el primer documento que tenga el item
+                }
+              }
+              
+              // Calcular el estado basado en las cantidades
+              const estadoCalculado = calcularEstadoItem(pickedQuantity, item.quantity);
+              
+              return {
+                id: `${item.code}-${item.alternativeCode || 'ALT'}-${item.brand || 'PROV'}`,
+                codigo: item.code,
+                nombre: item.description,
+                descripcion: item.description,
+                cantidad: item.quantity,
+                cantidadPicked: pickedQuantity,
+                ubicacion: item.location,
+                estado: 'Activo',
+                pickingStatus: estadoCalculado, // Usar el estado calculado
+                deposito: item.deposit,
+                marca: item.brand,
+                // Agregar campos adicionales para el modal
+                observation: observation,
+                calculatedStock: calculatedStock,
+                hasPriority: hasPriority
+              };
+            });
 
             setItems(itemsReales);
             setShowItemLoaders(false);
+
+            // Actualizar itemsCompletados después de procesar los items
+            // Calcular por cantidad total piqueada vs cantidad total requerida
+            const cantidadTotalPiqueada = itemsReales.reduce((total, item) => total + item.cantidadPicked, 0);
+            const cantidadTotalRequerida = itemsReales.reduce((total, item) => total + item.cantidad, 0);
+            
+
+            setOrderInfo(prev => prev ? {
+              ...prev,
+              itemsCompletados: cantidadTotalPiqueada,
+              cantidadTotalSolicitada: cantidadTotalRequerida
+            } : null);
           } else {
             // Si no hay items consolidados, establecer array vacío
             setItems([]);
@@ -130,7 +855,9 @@ export default function PickingItemsPage() {
             fecha: new Date().toLocaleDateString('es-ES'),
             estado: 'Sin datos',
             totalItems: 0,
-            itemsCompletados: 0
+            itemsCompletados: 0,
+            cantidadTotalSolicitada: 0,
+            location: undefined
           });
           setShowItemLoaders(false);
         }
@@ -148,28 +875,327 @@ export default function PickingItemsPage() {
         fecha: new Date().toLocaleDateString('es-ES'),
         estado: 'Error',
         totalItems: 0,
-        itemsCompletados: 0
+        itemsCompletados: 0,
+        cantidadTotalSolicitada: 0,
+        location: undefined
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // Función para calcular el estado del item basado en las cantidades
+  const calcularEstadoItem = (cantidadPicked: number, cantidadSolicitada: number): string => {
+    if (cantidadPicked === 0) {
+      return 'A Piquear';
+    } else if (cantidadPicked < cantidadSolicitada) {
+      return 'Incompleto/Piqueando';
+    } else if (cantidadPicked >= cantidadSolicitada) {
+      return 'Completo';
+    }
+    return 'A Piquear'; // Fallback
+  };
+
   const handleItemClick = (item: OrderItem) => {
     setSelectedItem(item);
+    
+    // Inicializar estados con datos existentes del item
+    if (item.cantidadPicked > 0) {
+      // Si el item ya tiene cantidad piqueada, inicializar con esos datos
+      setScannedQuantity(item.cantidadPicked);
+      setLocationValidated(true); // Asumir que la ubicación ya fue validada
+      setArticleValidated(true); // Asumir que el artículo ya fue validado
+      // Establecer la ubicación del item como valor inicial
+      setScannedLocation(item.ubicacion || '');
+    } else {
+      // Si es un item nuevo, inicializar en cero
+      setScannedQuantity(0);
+      setLocationValidated(false);
+      setArticleValidated(false);
+      setScannedLocation(''); // Asegurar que esté vacío para permitir entrada manual
+    }
+    
+    // Inicializar observación si existe
+    setItemObservation(item.observation || '');
+    
     setShowModal(true);
   };
+
+  // Función para recargar los items del picking
+  const loadPickingItems = async () => {
+    if (!pickingId) return;
+
+    try {
+      const response = await API.picking.getPickingData({
+        prefix: pickingId.split('-')[0],
+        number: pickingId.split('-')[1]
+      });
+
+      if (response.status === 'OK' && response.data?.pickings && response.data.pickings.length > 0) {
+        const pickingConsolidado = PickingDataProcessor.procesarPicking(response.data.pickings[0]);
+        
+        // Convertir itemsConsolidados a OrderItem[]
+        if (pickingConsolidado.itemsConsolidados && pickingConsolidado.itemsConsolidados.length > 0) {
+          
+          const itemsReales = pickingConsolidado.itemsConsolidados.map((item: any) => {
+            // Buscar el item original en los documentos para obtener datos de picking
+            let pickedQuantity = 0;
+            let observation = '';
+            let calculatedStock = 0;
+            
+            
+            // Buscar en todos los documentos para encontrar el item con datos de picking
+            let hasPriority = false;
+            for (const doc of pickingConsolidado.documentos) {
+              const foundItems = doc.items.filter((detail: any) => detail.code === item.code);
+              if (foundItems.length > 0) {
+                
+                // Buscar el primer registro que tenga observación o cantidad piqueada
+                const itemWithData = foundItems.find((detail: any) => 
+                  (detail.pickingObs && detail.pickingObs.trim() !== '') || 
+                  (detail.picked && detail.picked > 0)
+                ) || foundItems[0]; // Si no hay ninguno con datos, tomar el primero
+                
+                pickedQuantity = itemWithData.picked || 0;
+                observation = itemWithData.pickingObs || '';
+                calculatedStock = itemWithData.calculatedStock || 0;
+                hasPriority = itemWithData.hasPriority || false;
+                
+                
+                break; // Usar el primer documento que tenga el item
+              }
+            }
+            
+            // Si no hay cantidad piqueada ni observación, mantener valores por defecto
+            if (pickedQuantity === 0 && !observation) {
+              // Los valores ya están inicializados correctamente
+            }
+            
+            // Calcular el estado basado en las cantidades
+            const estadoCalculado = calcularEstadoItem(pickedQuantity, item.quantity);
+            
+            
+            return {
+              id: `${item.code}-${item.alternativeCode || 'ALT'}-${item.brand || 'PROV'}`,
+              codigo: item.code,
+              nombre: item.description,
+              descripcion: item.description,
+              cantidad: item.quantity,
+              cantidadPicked: pickedQuantity,
+              ubicacion: item.location,
+              estado: 'Activo',
+              pickingStatus: estadoCalculado, // Usar el estado calculado
+              deposito: item.deposit,
+              marca: item.brand,
+              observation: observation,
+              calculatedStock: calculatedStock,
+              hasPriority: hasPriority
+            };
+          });
+
+          setItems(itemsReales);
+
+          // Actualizar itemsCompletados después de recargar los items
+          // Calcular por cantidad total piqueada vs cantidad total requerida
+          const cantidadTotalPiqueada = itemsReales.reduce((total, item) => total + item.cantidadPicked, 0);
+          const cantidadTotalRequerida = itemsReales.reduce((total, item) => total + item.cantidad, 0);
+          
+
+          setOrderInfo(prev => prev ? {
+            ...prev,
+            itemsCompletados: cantidadTotalPiqueada,
+            cantidadTotalSolicitada: cantidadTotalRequerida
+          } : null);
+        } else {
+          setItems([]);
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error al recargar items:', error);
+      showNotification('Error al recargar los items', 'error');
+    }
+  };
+
+  // Función para limpiar estados cuando se cierre el modal
+  const handleCloseModal = useCallback(() => {
+    setShowModal(false);
+    // Limpiar estados de escaneo cuando se cierre el modal
+    setScannedLocation('');
+    setScannedQuantity(0);
+    setItemObservation('');
+    setLocationValidated(false);
+    setArticleValidated(false);
+    setValidatingLocation(false);
+    setValidatingArticle(false);
+    setScannerMode(null); // Resetear modo del escáner
+    setSelectedItem(null); // Limpiar item seleccionado
+  }, []);
+
+  // Función para validar ubicación usando la API
+  const validateLocation = useCallback(async (location: string) => {
+    if (!location.trim()) {
+      setLocationValidated(false);
+      return false;
+    }
+
+    setValidatingLocation(true);
+    
+    try {
+      const requestData = {
+        location: location.trim(),
+        code: selectedItem?.codigo || '',
+        prefix: pickingId ? pickingId.split('-')[0] : undefined,
+        number: pickingId ? pickingId.split('-')[1] : undefined
+      };
+      
+      const response = await API.picking.validateItemLocation(requestData);
+
+      if (response.status === 'OK') {
+        const isValid = response.data?.isValid || false;
+        setLocationValidated(isValid);
+
+        if (isValid) {
+          showNotification('Ubicación validada correctamente', 'success');
+        } else {
+          showNotification('Ubicación no válida para este artículo', 'error');
+        }
+        return isValid;
+      } else {
+        setLocationValidated(false);
+        showNotification(response.statusMsg || 'Error al validar ubicación', 'error');
+        return false;
+      }
+    } catch (error) {
+      console.error('Error en validateLocation:', error);
+      setLocationValidated(false);
+      showNotification('Error de conexión al validar ubicación', 'error');
+      return false;
+    } finally {
+      setValidatingLocation(false);
+    }
+  }, [selectedItem, pickingId, showNotification]);
+
+  // Función para validar artículo y cantidad
+  const validateArticle = useCallback(async (article: string) => {
+    if (!article.trim()) {
+      setArticleValidated(false);
+      return false;
+    }
+
+    setValidatingArticle(true);
+    try {
+      const requestData = {
+        code: selectedItem?.codigo || '',
+        prefix: pickingId ? pickingId.split('-')[0] : undefined,
+        number: pickingId ? pickingId.split('-')[1] : undefined,
+        scanCode: article.trim() // Código escaneado del artículo
+      };
+      
+      const response = await API.picking.validateQuantity(requestData);
+
+      if (response.status === 'OK') {
+        const isValid = response.data?.isValid || false;
+        const quantityToAdd = response.data?.quantity || 0; // Cantidad a sumar desde la respuesta
+        
+        setArticleValidated(isValid);
+        
+        if (isValid && quantityToAdd > 0) {
+          // Sumar la cantidad a la cantidad actual
+          setScannedQuantity(prevQuantity => prevQuantity + quantityToAdd);
+          showNotification(`✅ Artículo validado. Se sumaron ${quantityToAdd} unidades`, 'success');
+        } else if (isValid) {
+          showNotification('✅ Artículo validado', 'success');
+        } else {
+          showNotification(response.data?.message || '❌ Artículo no válido', 'error');
+        }
+        return isValid;
+      } else {
+        setArticleValidated(false);
+        showNotification(response.statusMsg || 'Error al validar artículo', 'error');
+        return false;
+      }
+    } catch (error) {
+      console.error('❌ Error en validateArticle:', error);
+      setArticleValidated(false);
+      showNotification('Error de conexión al validar artículo', 'error');
+      return false;
+    } finally {
+      setValidatingArticle(false);
+    }
+  }, [selectedItem, pickingId, showNotification]);
+
+  // Función para guardar el item piqueado
+  const savePickedItem = useCallback(async () => {
+    if (!selectedItem || !locationValidated || scannedQuantity <= 0) {
+      showNotification('❌ No se puede guardar: faltan datos requeridos', 'error');
+      return false;
+    }
+
+    try {
+      const requestData = {
+        code: selectedItem.codigo,
+        prefix: pickingId ? pickingId.split('-')[0] : undefined,
+        number: pickingId ? pickingId.split('-')[1] : undefined,
+        pickedQuantity: scannedQuantity,
+        observation: itemObservation.trim() || undefined
+      };
+
+
+      const response = await API.picking.savePickedItem(requestData);
+
+      if (response.status === 'OK') {
+        const isComplete = response.data?.isComplete || false;
+        
+        if (isComplete) {
+          showNotification('✅ Item completado exitosamente', 'success');
+        } else {
+          showNotification('✅ Item guardado pero incompleto.', 'success');
+        }
+        
+        // Cerrar modal y recargar items
+        handleCloseModal();
+        await loadPickingItems(); // Recargar la lista de items
+        
+        return true;
+      } else {
+        showNotification(response.statusMsg || '❌ Error al guardar el item', 'error');
+        return false;
+      }
+    } catch (error) {
+      console.error('❌ Error en savePickedItem:', error);
+      showNotification('❌ Error de conexión al guardar el item', 'error');
+      return false;
+    }
+  }, [selectedItem, locationValidated, scannedQuantity, scannedLocation, itemObservation, pickingId, showNotification, handleCloseModal]);
 
 
 
   // Función para manejar el toggle del escáner
-  const handleScannerToggle = () => {
+  const handleScannerToggle = useCallback((mode?: 'location' | 'article') => {
     setShowScanner(!showScanner);
     if (!showScanner) {
-      // Al abrir el escáner, resetear estados
+      // Al abrir el escáner, resetear estados y configurar modo
       setIsScanning(false);
       setLastScannedValue('');
       setScannerError('');
+      setScannerMode(mode || null);
+    } else {
+      // Al cerrar el escáner, limpiar modo
+      setScannerMode(null);
+    }
+  }, [showScanner]);
+
+  // Función para manejar el toggle del escáner de ubicación de armado
+  const handleAssemblyScannerToggle = (mode: 'barcode' | 'qr') => {
+    setShowAssemblyScanner(!showAssemblyScanner);
+    if (!showAssemblyScanner) {
+      // Al abrir el escáner, resetear estados y configurar modo
+      setIsAssemblyScanning(false);
+      setAssemblyScannerError('');
+      setAssemblyScannerMode(mode);
+    } else {
+      // Al cerrar el escáner, limpiar modo
+      setAssemblyScannerMode(null);
     }
   };
 
@@ -180,16 +1206,8 @@ export default function PickingItemsPage() {
       return item.pickingStatus;
     }
 
-    // Fallback: calcular estado basándose en cantidadPicked
-    if (item.cantidadPicked === 0) {
-      return 'Pendiente';
-    } else if (item.cantidadPicked === item.cantidad) {
-      return 'Completado';
-    } else if (item.cantidadPicked > 0 && item.cantidadPicked < item.cantidad) {
-      return 'Incompleto';
-    } else {
-      return item.estado || 'Sin estado';
-    }
+    // Fallback: calcular estado basándose en cantidadPicked usando la misma lógica
+    return calcularEstadoItem(item.cantidadPicked, item.cantidad);
   };
 
 
@@ -262,521 +1280,6 @@ export default function PickingItemsPage() {
 
 
 
-  const ItemModal = () => {
-    if (!selectedItem) return null;
-
-    // Estados para los controles de escaneo
-    const [scannedLocation, setScannedLocation] = useState('');
-    const [scannedArticle, setScannedArticle] = useState('');
-    const [scannedQuantity, setScannedQuantity] = useState(1);
-    const [itemObservation, setItemObservation] = useState('');
-
-    // Estados para habilitación progresiva
-    const [locationValidated, setLocationValidated] = useState(false);
-    const [articleValidated, setArticleValidated] = useState(false);
-    const [quantityValidated, setQuantityValidated] = useState(false);
-    
-    // Estados para loading de validación
-    const [validatingLocation, setValidatingLocation] = useState(false);
-    const [validatingArticle, setValidatingArticle] = useState(false);
-
-    // Lógica de habilitación progresiva
-    const isArticleEnabled = locationValidated;
-    const isQuantityEnabled = locationValidated && articleValidated;
-
-    // Función para validar ubicación usando la API
-    const validateLocation = async (location: string) => {
-      if (!location.trim()) {
-        setLocationValidated(false);
-        return false;
-      }
-
-      setValidatingLocation(true);
-      try {
-        const response = await API.picking.validateItemLocation({
-          location: location.trim(),
-          code: selectedItem.codigo,
-          prefix: pickingId ? pickingId.split('-')[0] : undefined,
-          number: pickingId ? pickingId.split('-')[1] : undefined
-        });
-
-        if (response.status === 'OK' || response.status === 'SUCCESS') {
-          const isValid = response.data?.isValid || false;
-          setLocationValidated(isValid);
-          
-          if (isValid) {
-            showNotification('Ubicación validada correctamente', 'success');
-          } else {
-            showNotification(response.data?.message || 'Ubicación no válida para este artículo', 'error');
-          }
-          return isValid;
-        } else {
-          setLocationValidated(false);
-          showNotification(response.statusMsg || 'Error al validar ubicación', 'error');
-          return false;
-        }
-      } catch (error) {
-        setLocationValidated(false);
-        showNotification('Error de conexión al validar ubicación', 'error');
-        return false;
-      } finally {
-        setValidatingLocation(false);
-      }
-    };
-
-    // Función para validar artículo
-    const validateArticle = async (article: string) => {
-      if (!article.trim()) {
-        setArticleValidated(false);
-        return false;
-      }
-
-      setValidatingArticle(true);
-      try {
-        // Por ahora mantenemos la validación simple, pero se puede extender con API
-        const isValid = article.trim() === selectedItem.codigo;
-        setArticleValidated(isValid);
-        
-        if (isValid) {
-          showNotification('Artículo validado correctamente', 'success');
-        } else {
-          showNotification('Artículo no coincide con el esperado', 'error');
-        }
-        return isValid;
-      } catch (error) {
-        setArticleValidated(false);
-        showNotification('Error al validar artículo', 'error');
-        return false;
-      } finally {
-        setValidatingArticle(false);
-      }
-    };
-
-    // Función para validar cantidad
-    const validateQuantity = (quantity: number) => {
-      // Simular validación - en producción esto sería una consulta a la API
-      const isValid = quantity > 0 && quantity <= selectedItem.cantidad;
-      setQuantityValidated(isValid);
-      if (isValid) {
-        showNotification('Cantidad validada correctamente', 'success');
-      } else {
-        showNotification('Cantidad no válida', 'error');
-      }
-      return isValid;
-    };
-
-    return (
-      <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
-        <div className="bg-white rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
-          <div className="p-6">
-            {/* Header con fecha y hora */}
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-                  Fecha y Hora de Picking
-                </h2>
-                <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                  {new Date().toLocaleString('es-ES')}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setShowModal(false)}
-                  className="text-gray-500 hover:text-gray-700 transition-colors"
-                >
-                  <MTSIcon name="close" size="medium" />
-                </button>
-              </div>
-            </div>
-
-            {/* Información del Item - Panel superior */}
-            <div className="bg-gray-50 rounded-lg mb-6">
-              <div className="space-y-2">
-                  <div>
-                    <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                      Descripción
-                    </h3>
-                    <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                      {selectedItem.descripcion}
-                    </p>
-                  </div>
-                  
-                  <div>
-                    <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                      Código de Artículo
-                    </h3>
-                    <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                      {selectedItem.codigo}
-                    </p>
-                  </div>
-                  
-                  <div className="flex items-center gap-4">
-                    <div>
-                      <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                        Cantidad Requerida:
-                      </h3>
-                      <p className="font-bold text-lg text-red-600">
-                        {selectedItem.cantidad}
-                      </p>
-                    </div>
-                    
-                    <div className="flex-1">
-                      <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                        Ubicación
-                      </h3>
-                      <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                        {selectedItem.ubicacion}
-                      </p>
-                    </div>
-                    
-                  </div>
-              </div>
-            </div>
-
-            {/* Controles de Escaneo */}
-            <div className="space-y-4 mb-6">
-              {/* Escanear Ubicación */}
-              <div>
-                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
-                  Escanee Ubicación 
-                  {validatingLocation && <span className="text-blue-600">⏳</span>}
-                  {locationValidated && !validatingLocation && <span className="text-green-600">✓</span>}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={scannedLocation}
-                    onChange={(e) => setScannedLocation(e.target.value)}
-                    onBlur={() => scannedLocation && validateLocation(scannedLocation)}
-                    placeholder="Escanee Ubicación"
-                    disabled={validatingLocation}
-                    className={`flex-1 px-3 py-2 border rounded-md text-sm ${
-                      validatingLocation
-                        ? 'border-blue-300 bg-blue-50'
-                        : locationValidated 
-                          ? 'border-green-500 bg-green-50' 
-                          : 'border-gray-300'
-                    }`}
-                  />
-                  <MTSButton
-                    variant="outline"
-                    size="small"
-                    onClick={handleScannerToggle}
-                    disabled={validatingLocation}
-                    className="px-3"
-                  >
-                    <MTSIcon name="barcode" size="small" />
-                  </MTSButton>
-                  <MTSButton
-                    variant="outline"
-                    size="small"
-                    onClick={handleScannerToggle}
-                    disabled={validatingLocation}
-                    className="px-3"
-                  >
-                    <MTSIcon name="qr-code-scan" size="small" />
-                  </MTSButton>
-                </div>
-              </div>
-
-              {/* Escanear Artículo */}
-              <div>
-                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
-                  Escanee Artículo 
-                  {validatingArticle && <span className="text-blue-600">⏳</span>}
-                  {articleValidated && !validatingArticle && <span className="text-green-600">✓</span>}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={scannedArticle}
-                    onChange={(e) => setScannedArticle(e.target.value)}
-                    onBlur={() => scannedArticle && validateArticle(scannedArticle)}
-                    placeholder="Escanee Artículo"
-                    disabled={!isArticleEnabled || validatingArticle}
-                    className={`flex-1 px-3 py-2 border rounded-md text-sm ${
-                      !isArticleEnabled 
-                        ? 'border-gray-200 bg-gray-100 text-gray-400' 
-                        : validatingArticle
-                          ? 'border-blue-300 bg-blue-50'
-                          : articleValidated 
-                            ? 'border-green-500 bg-green-50' 
-                            : 'border-gray-300'
-                    }`}
-                  />
-                  <MTSButton
-                    variant="outline"
-                    size="small"
-                    onClick={() => {
-                      setScannedArticle(selectedItem.codigo);
-                      validateArticle(selectedItem.codigo);
-                    }}
-                    disabled={!isArticleEnabled || validatingArticle}
-                    className="px-3"
-                  >
-                    <MTSIcon name="barcode" size="small" />
-                  </MTSButton>
-                  <MTSButton
-                    variant="outline"
-                    size="small"
-                    onClick={() => {
-                      setScannedArticle(selectedItem.codigo);
-                      validateArticle(selectedItem.codigo);
-                    }}
-                    disabled={!isArticleEnabled || validatingArticle}
-                    className="px-3"
-                  >
-                    <MTSIcon name="qr-code-scan" size="small" />
-                  </MTSButton>
-                </div>
-                {!isArticleEnabled && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Complete la validación de ubicación primero
-                  </p>
-                )}
-              </div>
-
-              {/* Cantidad */}
-              <div>
-                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
-                  Cantidad {quantityValidated && <span className="text-green-600">✓</span>}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    value={scannedQuantity}
-                    onChange={(e) => setScannedQuantity(parseInt(e.target.value) || 1)}
-                    onBlur={() => validateQuantity(scannedQuantity)}
-                    min="1"
-                    max={selectedItem.cantidad}
-                    disabled={!isQuantityEnabled}
-                    className={`flex-1 px-3 py-2 border rounded-md text-sm ${
-                      !isQuantityEnabled 
-                        ? 'border-gray-200 bg-gray-100 text-gray-400' 
-                        : quantityValidated 
-                          ? 'border-green-500 bg-green-50' 
-                          : 'border-gray-300'
-                    }`}
-                  />
-                  <MTSButton
-                    variant="outline"
-                    size="small"
-                    onClick={() => {
-                      const newQuantity = Math.min(scannedQuantity + 1, selectedItem.cantidad);
-                      setScannedQuantity(newQuantity);
-                      validateQuantity(newQuantity);
-                    }}
-                    disabled={!isQuantityEnabled}
-                    className="px-3"
-                  >
-                    +
-                  </MTSButton>
-                  <MTSButton
-                    variant="outline"
-                    size="small"
-                    onClick={() => {
-                      const newQuantity = Math.max(scannedQuantity - 1, 1);
-                      setScannedQuantity(newQuantity);
-                      validateQuantity(newQuantity);
-                    }}
-                    disabled={!isQuantityEnabled}
-                    className="px-3"
-                  >
-                    -
-                  </MTSButton>
-                </div>
-                {!isQuantityEnabled && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Complete la validación de ubicación y artículo primero
-                  </p>
-                )}
-              </div>
-
-              {/* Iconos de escaneo adicionales */}
-              <div className="flex gap-2 justify-center">
-                <MTSButton
-                  variant="outline"
-                  size="small"
-                  onClick={handleScannerToggle}
-                  className="flex items-center gap-2"
-                >
-                  <MTSIcon name="barcode" size="small" />
-                  Código de Barras
-                </MTSButton>
-                <MTSButton
-                  variant="outline"
-                  size="small"
-                  onClick={handleScannerToggle}
-                  className="flex items-center gap-2"
-                >
-                  <MTSIcon name="qr-code-scan" size="small" />
-                  QR Code
-                </MTSButton>
-              </div>
-
-              {/* Observación del Artículo */}
-              <div>
-                <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
-                  Observación del Artículo
-                </label>
-                <textarea
-                  value={itemObservation}
-                  onChange={(e) => setItemObservation(e.target.value)}
-                  placeholder="Agregar observaciones..."
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm resize-none"
-                />
-              </div>
-            </div>
-
-            {/* Modal de escáner en pantalla completa */}
-            {showScanner && (
-              <div className="fixed inset-0 z-50 bg-black">
-                {/* Botón de cerrar en la esquina superior izquierda */}
-                <button
-                  onClick={handleScannerToggle}
-                  className="absolute top-4 left-4 z-10 w-12 h-12 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center transition-colors duration-200 shadow-lg"
-                  aria-label="Cerrar escáner"
-                >
-                  <MTSIcon name="close" size="medium" />
-                </button>
-
-                {/* Indicador de estado en la esquina superior derecha */}
-                <div className="absolute top-4 right-4 z-10 bg-black/70 text-white px-3 py-2 rounded-lg flex items-center gap-2">
-                  <div className={`w-2 h-2 rounded-full animate-pulse ${
-                    isScanning ? 'bg-green-500' : 'bg-yellow-500'
-                  }`}></div>
-                  <span className="text-sm">
-                    {isScanning ? 'Escaneando...' : 'No escaneado'}
-                  </span>
-                </div>
-
-                {/* Instrucciones en la parte inferior */}
-                <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10 bg-black/70 text-white px-4 py-2 rounded-lg text-center">
-                  <p className="text-sm">Apunta el código QR o de barras hacia la mira</p>
-                  {lastScannedValue && (
-                    <p className="text-xs mt-1 text-green-300">
-                      Último escaneado: {lastScannedValue}
-                    </p>
-                  )}
-                </div>
-
-                {/* Overlay oscuro con área de escaneo transparente */}
-                <div className="absolute inset-0 bg-black/50 z-5"></div>
-                
-                {/* Mira/Crosshair en el centro */}
-                <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                  <div className="relative">
-                    {/* Área de escaneo transparente - más grande */}
-                    <div className="w-80 h-60 bg-transparent relative">
-                      {/* Esquinas de la mira - más grandes y visibles */}
-                      <div className="absolute -top-1 -left-1 w-10 h-10 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
-                      <div className="absolute -top-1 -right-1 w-10 h-10 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
-                      <div className="absolute -bottom-1 -left-1 w-10 h-10 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
-                      <div className="absolute -bottom-1 -right-1 w-10 h-10 border-b-4 border-r-4 border-white rounded-br-lg"></div>
-                      
-                      {/* Punto central con animación */}
-                      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
-                    </div>
-                    
-                    {/* Texto de instrucción en la mira */}
-                    <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-white text-center">
-                      <p className="text-sm font-medium">Apunta aquí</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Cámara de fondo */}
-                <div className="absolute inset-0">
-                  <BarcodeScanner
-                    width="100%"
-                    height="100%"
-                  onUpdate={async (err: any, result: any) => {
-                    if (result) {
-                      const scannedText = result.text;
-                      
-                      // Mostrar en consola el valor escaneado
-                      console.log('🔍 Código escaneado:', scannedText);
-                      
-                      // Actualizar estados
-                      setIsScanning(true);
-                      setLastScannedValue(scannedText);
-                      showNotification(`Código escaneado: ${scannedText}`, 'success');
-                      setScannerError('');
-                      
-                      // Por ahora, asumir que es ubicación por defecto
-                      // TODO: Implementar lógica para determinar si es ubicación o artículo
-                      setScannedLocation(scannedText);
-                      await validateLocation(scannedText);
-                      
-                      // Cerrar el escáner después de escanear exitosamente
-                      setShowScanner(false);
-                    } else if (err) {
-                      console.log('❌ Error del escáner:', err);
-                      if (err.message && !err.message.includes('No MultiFormat Readers')) {
-                        setScannerError(`Error: ${err.message}`);
-                      }
-                    } else {
-                      // No hay resultado ni error - cámara activa pero no detectando
-                      setIsScanning(false);
-                    }
-                  }}
-                    delay={500}
-                    facingMode="environment"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Mensaje de error */}
-            {scannerError && (
-              <div className="mb-4 p-2 bg-red-100 border border-red-300 rounded text-sm text-red-800">
-                ❌ {scannerError}
-              </div>
-            )}
-
-            {/* Botón Aceptar */}
-            <div className="flex justify-end">
-              <MTSButton
-                variant="primary"
-                onClick={() => {
-                  // TODO: Implementar lógica de procesamiento
-                  showNotification('Item procesado correctamente', 'success');
-                  setShowModal(false);
-                }}
-                disabled={!locationValidated || !articleValidated || !quantityValidated}
-                size="medium"
-                className="px-8"
-              >
-                Aceptar
-              </MTSButton>
-            </div>
-            
-            {/* Indicador de progreso */}
-            <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-              <div className="flex items-center justify-between text-sm">
-                <span style={{ color: theme.palette.text.secondary }}>
-                  Progreso de validación:
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-1 rounded text-xs ${locationValidated ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
-                    Ubicación {locationValidated ? '✓' : '○'}
-                  </span>
-                  <span className={`px-2 py-1 rounded text-xs ${articleValidated ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
-                    Artículo {articleValidated ? '✓' : '○'}
-                  </span>
-                  <span className={`px-2 py-1 rounded text-xs ${quantityValidated ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
-                    Cantidad {quantityValidated ? '✓' : '○'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   // Componente de controles de ordenamiento
   const SortControls = () => (
     <div className="flex flex-wrap gap-2 items-center">
@@ -842,8 +1345,8 @@ export default function PickingItemsPage() {
                     Progreso del pedido
                   </span>
                   <span style={{ color: theme.palette.text.primary }}>
-                    {loading ? 'Cargando...' : (items.length > 0 && orderInfo?.totalItems
-                      ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100)
+                    {loading ? 'Cargando...' : (items.length > 0 && orderInfo?.cantidadTotalSolicitada
+                      ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
                       : 0) + '%'}
                   </span>
                 </div>
@@ -852,15 +1355,15 @@ export default function PickingItemsPage() {
                   title={loading
                     ? 'Cargando datos del picking...'
                     : items.length > 0
-                      ? `${items.filter(item => getEstadoItem(item) === 'Completado').length} completados, ${items.filter(item => getEstadoItem(item) === 'Incompleto').length} incompletos, ${items.filter(item => getEstadoItem(item) === 'Pendiente').length} pendientes`
+                      ? `${items.reduce((total, item) => total + item.cantidadPicked, 0)} unidades piqueadas de ${items.reduce((total, item) => total + item.cantidad, 0)} requeridas`
                       : 'No hay items disponibles'
                   }
                 >
                   <div
                     className="h-3 rounded-full transition-all duration-500 ease-out"
                     style={{
-                      width: loading ? '0%' : `${items.length > 0 && orderInfo?.totalItems
-                        ? Math.round((orderInfo.itemsCompletados / orderInfo.totalItems) * 100)
+                      width: loading ? '0%' : `${items.length > 0 && orderInfo?.cantidadTotalSolicitada
+                        ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
                         : 0}%`,
                       backgroundColor: loading ? theme.palette.background.paper : theme.palette.primary.main
                     }}
@@ -878,21 +1381,25 @@ export default function PickingItemsPage() {
                         ) : items.length > 0 ? (
                           <>
                         <div className="flex items-center justify-between">
-                          <span>Completados:</span>
-                          <span className="ml-2 font-medium text-green-400">{items.filter(item => getEstadoItem(item) === 'Completado').length}</span>
+                          <span>Unidades piqueadas:</span>
+                          <span className="ml-2 font-medium text-green-400">
+                            {items.reduce((total, item) => total + item.cantidadPicked, 0)}
+                          </span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span>Incompletos:</span>
-                          <span className="ml-2 font-medium text-yellow-400">{items.filter(item => getEstadoItem(item) === 'Incompleto').length}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Pendientes:</span>
-                          <span className="ml-2 font-medium text-blue-400">{items.filter(item => getEstadoItem(item) === 'Pendiente').length}</span>
+                          <span>Unidades requeridas:</span>
+                          <span className="ml-2 font-medium text-blue-400">
+                            {items.reduce((total, item) => total + item.cantidad, 0)}
+                          </span>
                         </div>
                         <div className="flex items-center justify-between border-t border-gray-600 pt-1 mt-1">
-                          <span>Total:</span>
-                              <span className="ml-2 font-medium">{orderInfo?.totalItems || items.length}</span>
-                            </div>
+                          <span>Progreso:</span>
+                          <span className="ml-2 font-medium">
+                            {items.length > 0 && orderInfo?.cantidadTotalSolicitada
+                              ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
+                              : 0}%
+                          </span>
+                        </div>
                           </>
                         ) : (
                           <div className="text-center text-gray-300">
@@ -905,6 +1412,20 @@ export default function PickingItemsPage() {
                   </div>
                 </div>
               </div>
+              
+              {/* Información adicional del picking */}
+              {orderInfo?.location && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
+                      Ubicación del Picking:
+                    </span>
+                    <span className="text-sm font-bold text-blue-600">
+                      {orderInfo.location}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </MTSCardContent>
         </MTSCard>
@@ -962,8 +1483,316 @@ export default function PickingItemsPage() {
         </div>
       </div>
 
+      {/* Controles del final de página */}
+      <div className="mt-8 space-y-4">
+        {/* Banner de faltante */}
+        <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="flex-shrink-0">
+                <MTSIcon name="warning" size="medium" className="text-orange-600" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-orange-800">
+                  Generar mensaje de faltante para WhatsApp
+                </p>
+              </div>
+            </div>
+            <MTSButton
+              variant="outline"
+              size="small"
+              onClick={handleCopyMessage}
+            >
+              Copiar Mensaje
+            </MTSButton>
+          </div>
+        </div>
+
+        {/* Ubicación de armado con scanners */}
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Ubicación de Armado
+          </label>
+          <div className="flex items-center space-x-3">
+            <MTSInput
+              value={assemblyLocation}
+              onChange={(e) => setAssemblyLocation(e.target.value)}
+              placeholder="Escanee o ingrese ubicación de armado"
+              size="small"
+              fullWidth
+            />
+            <MTSButton
+              variant="outline"
+              size="small"
+              onClick={() => handleAssemblyScannerToggle('barcode')}
+              className="px-3"
+            >
+              <MTSIcon name="barcode" size="small" />
+            </MTSButton>
+            <MTSButton
+              variant="outline"
+              size="small"
+              onClick={() => handleAssemblyScannerToggle('qr')}
+              className="px-3"
+            >
+              <MTSIcon name="qr-code-scan" size="small" />
+            </MTSButton>
+          </div>
+        </div>
+
+        {/* Botones de acción */}
+        <div className="flex flex-col items-end space-y-3">
+          <MTSButton
+            variant="primary"
+            size="large"
+            onClick={() => setShowConfirmFinish(true)}
+          >
+            Finalizar
+          </MTSButton>
+          <MTSButton
+            variant="secondary"
+            size="small"
+            onClick={() => setShowConfirmCancel(true)}
+          >
+            Cancelar Pickeo
+          </MTSButton>
+        </div>
+      </div>
+
       {/* Modal de detalles */}
-      {showModal && <ItemModal />}
+      {showModal && (
+        <ItemModal 
+          selectedItem={selectedItem}
+          scannedLocation={scannedLocation}
+          setScannedLocation={setScannedLocation}
+          scannedQuantity={scannedQuantity}
+          setScannedQuantity={setScannedQuantity}
+          itemObservation={itemObservation}
+          setItemObservation={setItemObservation}
+          locationValidated={locationValidated}
+          articleValidated={articleValidated}
+          validatingLocation={validatingLocation}
+          validatingArticle={validatingArticle}
+          theme={theme}
+          showScanner={showScanner}
+          scannerMode={scannerMode}
+          isScanning={isScanning}
+          lastScannedValue={lastScannedValue}
+          scannerError={scannerError}
+          pickingId={pickingId}
+          permitirPickearMasQueIndicada={permitirPickearMasQueIndicada}
+          handleScannerToggle={handleScannerToggle}
+          handleCloseModal={handleCloseModal}
+          validateLocation={validateLocation}
+          validateArticle={validateArticle}
+          savePickedItem={savePickedItem}
+          setIsScanning={setIsScanning}
+          setLastScannedValue={setLastScannedValue}
+          setScannerError={setScannerError}
+          setShowScanner={setShowScanner}
+          setScannerMode={setScannerMode}
+          showNotification={showNotification}
+        />
+      )}
+
+      {/* Componente de escáner reutilizable */}
+      <MTSScanner
+        isOpen={showScanner}
+        onClose={() => {
+          setShowScanner(false);
+          setScannerMode(null);
+          setScannerError('');
+        }}
+        onScan={(scannedText) => {
+          setLastScannedValue(scannedText);
+          setShowScanner(false);
+          setScannerMode(null);
+          setScannerError('');
+          
+          // Manejar según el modo del escáner
+          if (scannerMode === 'location') {
+            setScannedLocation(scannedText);
+            // Ejecutar validación de ubicación
+            validateLocation(scannedText);
+          } else if (scannerMode === 'article') {
+            // Ejecutar validación de artículo
+            validateArticle(scannedText);
+          }
+        }}
+        mode="barcode"
+        message={scannerMode === 'location' ? 'Escaneando Ubicación' : 'Escaneando Artículo'}
+      />
+
+      {/* Modal de escáner para ubicación de armado */}
+      {showAssemblyScanner && (
+        <div className="fixed inset-0 z-50 bg-black">
+          {/* Botón de cerrar en la esquina superior izquierda */}
+          <button
+            onClick={() => handleAssemblyScannerToggle('barcode')}
+            className="absolute top-4 left-4 z-10 w-12 h-12 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center transition-colors duration-200 shadow-lg"
+            aria-label="Cerrar escáner"
+          >
+            <MTSIcon name="close" size="medium" />
+          </button>
+
+          {/* Indicador de estado en la esquina superior derecha */}
+          <div className="absolute top-4 right-4 z-10 bg-black/70 text-white px-3 py-2 rounded-lg flex items-center gap-2">
+            <div className={`w-2 h-2 rounded-full animate-pulse ${
+              isAssemblyScanning ? 'bg-green-500' : 'bg-yellow-500'
+            }`}></div>
+            <span className="text-sm">
+              {isAssemblyScanning ? 'Escaneando...' : 'No escaneado'}
+            </span>
+          </div>
+
+          {/* Instrucciones en la parte inferior */}
+          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10 bg-black/70 text-white px-4 py-2 rounded-lg text-center">
+            <p className="text-sm font-medium">
+              {assemblyScannerMode === 'barcode' 
+                ? '📊 Escaneando CÓDIGO DE BARRAS - Apunta el código hacia la mira'
+                : '📱 Escaneando QR - Apunta el código QR hacia la mira'
+              }
+            </p>
+            <p className="text-xs mt-1 text-gray-300">
+              Ubicación de Armado
+            </p>
+            {assemblyScannerError && (
+              <p className="text-xs mt-1 text-red-300">
+                ❌ {assemblyScannerError}
+              </p>
+            )}
+          </div>
+
+          {/* Overlay oscuro con área de escaneo transparente */}
+          <div className="absolute inset-0 bg-black/50 z-5"></div>
+          
+          {/* Mira/Crosshair en el centro */}
+          <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+            <div className="relative">
+              {/* Área de escaneo transparente */}
+              <div className="w-80 h-60 bg-transparent relative">
+                {/* Esquinas de la mira */}
+                <div className="absolute -top-1 -left-1 w-10 h-10 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
+                <div className="absolute -top-1 -right-1 w-10 h-10 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
+                <div className="absolute -bottom-1 -left-1 w-10 h-10 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
+                <div className="absolute -bottom-1 -right-1 w-10 h-10 border-b-4 border-r-4 border-white rounded-br-lg"></div>
+                
+                {/* Punto central con animación */}
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
+              </div>
+              
+              {/* Texto de instrucción en la mira */}
+              <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-white text-center">
+                <p className="text-sm font-medium">Apunta aquí</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Cámara de fondo */}
+          <div className="absolute inset-0">
+            <BarcodeScanner
+              width="100%"
+              height="100%"
+              onUpdate={(err: any, result: any) => {
+                if (result) {
+                  const scannedText = result.text;
+                  
+                  
+                  // Actualizar estados
+                  setIsAssemblyScanning(true);
+                  setAssemblyScannerError('');
+                  
+                  // Colocar el valor en el input de ubicación de armado
+                  setAssemblyLocation(scannedText);
+                  
+                  // Mostrar notificación de éxito
+                  showNotification(`✅ Ubicación de armado escaneada: ${scannedText}`, 'success');
+                  
+                  // Cerrar el escáner
+                  setShowAssemblyScanner(false);
+                  setAssemblyScannerMode(null);
+                  
+                } else if (err) {
+                  if (err.message && !err.message.includes('No MultiFormat Readers')) {
+                    setAssemblyScannerError(`Error: ${err.message}`);
+                  }
+                } else {
+                  // No hay resultado ni error - cámara activa pero no detectando
+                  setIsAssemblyScanning(false);
+                }
+              }}
+              delay={500}
+              facingMode="environment"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación - Finalizar */}
+      {showConfirmFinish && (
+        <div className="fixed inset-0 flex items-center justify-center z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center mb-4">
+              <MTSIcon name="check" size="medium" className="text-green-600 mr-3" />
+              <h3 className="text-lg font-semibold">Confirmar Finalización</h3>
+            </div>
+            
+            <p className="text-gray-700 mb-6">
+              ¿Está seguro que desea finalizar este picking? Esta acción no se puede deshacer.
+            </p>
+            
+            <div className="flex justify-end space-x-3">
+              <MTSButton
+                variant="outline"
+                size="small"
+                onClick={() => setShowConfirmFinish(false)}
+              >
+                Cancelar
+              </MTSButton>
+              <MTSButton
+                variant="primary"
+                size="small"
+                onClick={handleConfirmFinish}
+              >
+                Finalizar
+              </MTSButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación - Cancelar */}
+      {showConfirmCancel && (
+        <div className="fixed inset-0 flex items-center justify-center z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center mb-4">
+              <MTSIcon name="warning" size="medium" className="text-orange-600 mr-3" />
+              <h3 className="text-lg font-semibold">Confirmar Cancelación</h3>
+            </div>
+            
+            <p className="text-gray-700 mb-6">
+              ¿Está seguro que desea cancelar este picking? Se perderá todo el progreso realizado.
+            </p>
+            
+            <div className="flex justify-end space-x-3">
+              <MTSButton
+                variant="outline"
+                size="small"
+                onClick={() => setShowConfirmCancel(false)}
+              >
+                No Cancelar
+              </MTSButton>
+              <MTSButton
+                variant="secondary"
+                size="small"
+                onClick={handleConfirmCancel}
+              >
+                Sí, Cancelar
+              </MTSButton>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Notificaciones */}
       <NotificationComponent />

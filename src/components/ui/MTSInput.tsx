@@ -9,6 +9,8 @@ export interface MTSInputProps {
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
   onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  onKeyPress?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   disabled?: boolean;
   required?: boolean;
   readOnly?: boolean;
@@ -24,6 +26,7 @@ export interface MTSInputProps {
   maxLength?: number;
   minLength?: number;
   pattern?: string;
+  size?: 'small' | 'medium' | 'large';
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
 }
@@ -38,6 +41,8 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
       onChange,
       onBlur,
       onFocus,
+      onKeyDown,
+      onKeyPress,
       disabled = false,
       required = false,
       readOnly = false,
@@ -53,6 +58,7 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
       maxLength,
       minLength,
       pattern,
+      size = 'medium',
       leftIcon,
       rightIcon,
     },
@@ -62,6 +68,35 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
     const { palette, typography } = theme;
 
     const inputId = id || name;
+
+    const getSizeStyles = () => {
+      switch (size) {
+        case 'small':
+          return {
+            fontSize: '13px',
+            padding: leftIcon ? '8px 8px 8px 32px' : rightIcon ? '8px 32px 8px 8px' : '8px 12px',
+            minHeight: '32px',
+            borderRadius: '6px',
+          };
+        case 'large':
+          return {
+            fontSize: '16px',
+            padding: leftIcon ? '16px 16px 16px 48px' : rightIcon ? '16px 48px 16px 16px' : '16px 20px',
+            minHeight: '52px',
+            borderRadius: '10px',
+          };
+        case 'medium':
+        default:
+          return {
+            fontSize: '15px',
+            padding: leftIcon ? '12px 12px 12px 40px' : rightIcon ? '12px 40px 12px 12px' : '12px 16px',
+            minHeight: '44px',
+            borderRadius: '8px',
+          };
+      }
+    };
+
+    const sizeStyles = getSizeStyles();
 
     const baseStyles = `
       block w-full
@@ -117,7 +152,9 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
         <div className="relative">
           {leftIcon && (
             <div 
-              className="absolute left-3 top-1/2 transform -translate-y-1/2"
+              className={`absolute top-1/2 transform -translate-y-1/2 ${
+                size === 'small' ? 'left-2' : size === 'large' ? 'left-4' : 'left-3'
+              }`}
               style={{ color: palette.text.secondary }}
             >
               {leftIcon}
@@ -135,6 +172,8 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
             onChange={onChange}
             onBlur={onBlur}
             onFocus={onFocus}
+            onKeyDown={onKeyDown}
+            onKeyPress={onKeyPress}
             disabled={disabled}
             required={required}
             readOnly={readOnly}
@@ -147,10 +186,10 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
             style={{
               ...dynamicStyles,
               fontFamily: typography.fontFamily,
-              fontSize: '15px',
-              padding: leftIcon ? '12px 12px 12px 40px' : rightIcon ? '12px 40px 12px 12px' : '12px 16px',
-              minHeight: '44px',
-              borderRadius: '8px',
+              fontSize: sizeStyles.fontSize,
+              padding: sizeStyles.padding,
+              minHeight: sizeStyles.minHeight,
+              borderRadius: sizeStyles.borderRadius,
               transition: 'all 0.15s ease-in-out',
               opacity: disabled ? 0.4 : 1,
               cursor: disabled ? 'not-allowed' : 'text',
@@ -159,7 +198,9 @@ export const MTSInput = forwardRef<HTMLInputElement, MTSInputProps>(
           
           {rightIcon && (
             <div 
-              className="absolute right-3 top-1/2 transform -translate-y-1/2"
+              className={`absolute top-1/2 transform -translate-y-1/2 ${
+                size === 'small' ? 'right-2' : size === 'large' ? 'right-4' : 'right-3'
+              }`}
               style={{ color: palette.text.secondary }}
             >
               {rightIcon}

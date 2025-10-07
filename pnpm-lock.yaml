@@ -29,6 +29,9 @@ importers:
       '@types/react-router-dom':
         specifier: ^5.3.3
         version: 5.3.3
+      '@zxing/library':
+        specifier: ^0.21.3
+        version: 0.21.3
       alpinejs:
         specifier: ^3.14.9
         version: 3.14.9

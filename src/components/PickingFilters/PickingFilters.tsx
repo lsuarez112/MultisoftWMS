@@ -17,7 +17,6 @@ interface PickingFiltersProps {
 }
 
 export const PickingFilters: React.FC<PickingFiltersProps> = ({ 
-  onFilterChange, 
   onLimpiarFiltros,
   filterZona,
   filterPrioridad,

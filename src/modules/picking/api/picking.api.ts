@@ -6,11 +6,24 @@ export interface PickingDataResponse {
     statusMsg?: string;
     statusCode?: number;
     data?: {
+        length: number;
         pickings: PickingItem[];
+    };
+    [k: string]: unknown;
+}
+
+// Interfaces para la estructura de datos del endpoint /picking/documents
+export interface PickingDocumentsResponse {
+    status: string;
+    statusMsg?: string;
+    statusCode?: number;
+    data?: {
+        length: number;
         documents: DocumentItem[];
     };
-    documentsCount: number;
-    pickingsCount: number;
+    config?: {
+        consolidateDocuments?: boolean;
+    };
     [k: string]: unknown;
 }
 
@@ -82,8 +95,11 @@ export interface DocumentItemDetail {
     delivered: number;
     canceled: number;
     picked: number;
+    hasPriority?: boolean;
     brand: string;
     observation: string;
+    pickingObs?: string; // Observación específica del picking
+    calculatedStock?: number; // Stock existente del artículo
     despacho: string;
     loteSerie: string;
     nroSerie: string;
@@ -122,13 +138,14 @@ export interface PickingCardData {
 export interface PickingConsolidado {
     prefix: number;                 // Número entero del prefijo
     number: string;                 // String de 8 caracteres del número
-    tipo: 'Picking Individual' | 'Consolidado de Picking';
+    tipo: 'Picking' | 'Consolidado';
     documentos: DocumentItem[];     // Array de documentos
     pedidos: string;               // Concatenación de números de documentos
     clientes: string;              // Concatenación de clientes únicos (code) description
     zonas: string;                 // Concatenación de zonas únicas
     depositos: string;             // Concatenación de depósitos únicos
     ubicaciones: string;           // Concatenación de ubicaciones únicas
+    location?: string;             // Ubicación específica del picking
     fecha: string;                 // createDate del picking
     totalItems: number;            // Suma total de items de todos los documentos
     estado: string;                // Estado del picking
@@ -190,7 +207,40 @@ export interface ProcessPickingResponse {
     statusMsg?: string;
     data?: {
         id: number;
+        prefix: string;
+        number: string;
         [k: string]: unknown;
+    };
+    [k: string]: unknown;
+}
+
+export interface ValidateQuantityResponse {
+    status: string;
+    statusMsg?: string;
+    data?: {
+        isValid: boolean;
+        quantity: number; // Cantidad a sumar al control
+        code?: string;
+        message?: string;
+        [k: string]: unknown;
+    };
+    [k: string]: unknown;
+}
+
+export interface SavePickedItemRequest {
+    code: string;
+    prefix?: string;
+    number?: string;
+    pickedQuantity: number;
+    observation?: string;
+}
+
+export interface SavePickedItemResponse {
+    status: string;
+    statusMsg?: string;
+    data?: {
+        code: string;
+        isComplete: boolean;
     };
     [k: string]: unknown;
 }
@@ -217,7 +267,7 @@ export interface ValidateItemLocationResponse {
 
 // Funciones de utilidad para procesar datos de consolidación
 export const PickingDataProcessor = {
-    
+
     /**
      * Consolida items por código de artículo, sumando cantidades
      */
@@ -243,16 +293,16 @@ export const PickingDataProcessor = {
             depositos: string[];
             ubicaciones: string[];
         }>();
-        
+
         documentos.forEach(doc => {
             doc.items.forEach(item => {
                 const key = item.code; // Consolidar solo por código de artículo
-                
+
                 if (itemsConsolidados.has(key)) {
                     // Sumar cantidad al item existente
                     const itemExistente = itemsConsolidados.get(key)!;
                     itemExistente.quantity += item.quantity;
-                    
+
                     // Agregar depósito y ubicación si no están ya incluidos
                     if (!itemExistente.depositos.includes(item.deposit)) {
                         itemExistente.depositos.push(item.deposit);
@@ -276,48 +326,48 @@ export const PickingDataProcessor = {
                 }
             });
         });
-        
+
         return Array.from(itemsConsolidados.values());
     },
-    
+
     /**
      * Procesa un picking y determina si es individual o consolidado
      */
     procesarPicking(picking: PickingItem): PickingConsolidado {
         const documentos = picking.documents || [];
         const esConsolidado = documentos.length > 1;
-        
+
         // Extraer datos únicos de todos los documentos
-        const clientes = [...new Set(documentos.map(doc => 
+        const clientes = [...new Set(documentos.map(doc =>
             `(${doc.client.id}) ${doc.client.description}`
         ))];
         const zonas = [...new Set(documentos.map(doc => doc.zone))];
-        const depositos = [...new Set(documentos.flatMap(doc => 
+        const depositos = [...new Set(documentos.flatMap(doc =>
             doc.items.map(item => item.deposit)
         ))];
-        const ubicaciones = [...new Set(documentos.flatMap(doc => 
+        const ubicaciones = [...new Set(documentos.flatMap(doc =>
             doc.items.map(item => item.location)
         ))];
-        
+
         // Consolidar items por artículo y calcular total real
         const itemsConsolidados = this.consolidarItemsPorArticulo(documentos);
         const totalItems = itemsConsolidados.reduce((total, item) => total + item.quantity, 0);
-        
+
         return {
             prefix: parseInt(picking.prefix),
             number: picking.number,
-            tipo: esConsolidado ? 'Consolidado de Picking' : 'Picking Individual',
+            tipo: esConsolidado ? 'Consolidado' : 'Picking',
             documentos,
             pedidos: documentos.map(doc => {
-              const letter = doc.letter && doc.letter.trim() !== '' ? doc.letter : '';
-              const prefix = doc.prefix;
-              const number = doc.number;
-              
-              if (letter) {
-                return `${letter}-${prefix}-${number}`;
-              } else {
-                return `${prefix}-${number}`;
-              }
+                const letter = doc.letter && doc.letter.trim() !== '' ? doc.letter : '';
+                const prefix = doc.prefix;
+                const number = doc.number;
+
+                if (letter) {
+                    return `${letter}-${prefix}-${number}`;
+                } else {
+                    return `${prefix}-${number}`;
+                }
             }).join(', '),
             clientes: clientes.join(', '),
             zonas: zonas.join(', '),
@@ -329,13 +379,13 @@ export const PickingDataProcessor = {
             itemsConsolidados
         };
     },
-    
+
     /**
      * Agrupa documentos por el campo consolidated
      */
     agruparDocumentosPorConsolidated(documents: DocumentItem[]): DocumentConsolidado[] {
         const grupos = new Map<string, DocumentItem[]>();
-        
+
         // Agrupar documentos por campo consolidated
         documents.forEach(doc => {
             const consolidatedId = doc.consolidated;
@@ -344,38 +394,38 @@ export const PickingDataProcessor = {
             }
             grupos.get(consolidatedId)!.push(doc);
         });
-        
+
         // Convertir grupos a DocumentConsolidado
         return Array.from(grupos.entries()).map(([consolidatedId, documentos]) => {
             // Extraer datos únicos
-            const clientes = [...new Set(documentos.map(doc => 
+            const clientes = [...new Set(documentos.map(doc =>
                 `(${doc.client.id}) ${doc.client.description}`
             ))];
             const zonas = [...new Set(documentos.map(doc => doc.zone))];
-            const depositos = [...new Set(documentos.flatMap(doc => 
+            const depositos = [...new Set(documentos.flatMap(doc =>
                 doc.items.map(item => item.deposit)
             ))];
-            const ubicaciones = [...new Set(documentos.flatMap(doc => 
+            const ubicaciones = [...new Set(documentos.flatMap(doc =>
                 doc.items.map(item => item.location)
             ))];
-            
+
             // Consolidar items por artículo y calcular total real
             const itemsConsolidados = this.consolidarItemsPorArticulo(documentos);
             const totalItems = itemsConsolidados.reduce((total, item) => total + item.quantity, 0);
-            
+
             return {
                 consolidatedId,
                 documentos,
                 pedidos: documentos.map(doc => {
-                  const letter = doc.letter && doc.letter.trim() !== '' ? doc.letter : '';
-                  const prefix = doc.prefix;
-                  const number = doc.number;
-                  
-                  if (letter) {
-                    return `${letter}-${prefix}-${number}`;
-                  } else {
-                    return `${prefix}-${number}`;
-                  }
+                    const letter = doc.letter && doc.letter.trim() !== '' ? doc.letter : '';
+                    const prefix = doc.prefix;
+                    const number = doc.number;
+
+                    if (letter) {
+                        return `${letter}-${prefix}-${number}`;
+                    } else {
+                        return `${prefix}-${number}`;
+                    }
                 }).join(', '),
                 clientes: clientes.join(', '),
                 zonas: zonas.join(', '),
@@ -392,7 +442,7 @@ export const PickingDataProcessor = {
 
 export const PickingAPI = {
 
-    getPickingData(params: { 
+    getPickingData(params: {
         prefix?: string;
         number?: string;
         recnos?: string;
@@ -400,31 +450,51 @@ export const PickingAPI = {
         location?: string;
     } = {}) {
         const searchParams = new URLSearchParams();
-        
+
         if (params.prefix) {
             searchParams.append('prefix', params.prefix);
         }
-        
+
         if (params.number) {
             searchParams.append('number', params.number);
         }
-        
+
         if (params.recnos) {
             searchParams.append('recnos', params.recnos);
         }
-        
+
         if (params.deposit) {
             searchParams.append('deposit', params.deposit);
         }
-        
+
         if (params.location) {
             searchParams.append('location', params.location);
         }
-        
+
         const queryString = searchParams.toString();
         const url = queryString ? `/picking/data?${queryString}` : '/picking/data';
-        
+
         return http.get<PickingDataResponse>(url);
+    },
+
+    getPickingDocuments(params: {
+        deposit?: string;
+        location?: string;
+    } = {}) {
+        const searchParams = new URLSearchParams();
+
+        if (params.deposit) {
+            searchParams.append('deposit', params.deposit);
+        }
+
+        if (params.location) {
+            searchParams.append('location', params.location);
+        }
+
+        const queryString = searchParams.toString();
+        const url = queryString ? `/picking/documents?${queryString}` : '/picking/documents';
+
+        return http.get<PickingDocumentsResponse>(url);
     },
 
     getPickingItems(params: {
@@ -436,7 +506,7 @@ export const PickingAPI = {
         sucursal?: string;
     } = {}) {
         const searchParams = new URLSearchParams();
-        
+
         // Agregar parámetros dinámicos
         if (params.picking) {
             searchParams.append('picking', params.picking);
@@ -444,7 +514,7 @@ export const PickingAPI = {
         if (params.documentos) {
             searchParams.append('documentos', params.documentos);
         }
-        
+
         // Parámetros por defecto (pueden ser sobrescritos)
         const defaultParams = {
             iuf: params.iuf || '1234567890',
@@ -452,11 +522,11 @@ export const PickingAPI = {
             numeroDePickeo: params.numeroDePickeo || '1234567890',
             sucursal: params.sucursal || '1234567890',
         };
-        
+
         Object.entries(defaultParams).forEach(([key, value]) => {
             searchParams.append(key, value);
         });
-        
+
         return http.get<PickingItemsResponse>(`/picking/items?${searchParams.toString()}`);
     },
 
@@ -481,7 +551,183 @@ export const PickingAPI = {
      * @returns Promise con la respuesta del servidor indicando si la ubicación es válida
      */
     validateItemLocation(request: ValidateItemLocationRequest) {
+
+
         return http.post<ValidateItemLocationResponse>('/picking/validate-location', request);
+    },
+
+    /**
+     * Valida la cantidad escaneada de un artículo
+     * @param request - Objeto con los datos de validación
+     * @param request.code - Código del artículo
+     * @param request.prefix - Prefijo del picking (opcional)
+     * @param request.number - Número del picking (opcional)
+     * @param request.scanCode - Código escaneado del artículo
+     * @returns Promise con la respuesta del servidor incluyendo la cantidad a sumar
+     */
+    validateQuantity(request: {
+        code: string;
+        prefix?: string;
+        number?: string;
+        scanCode: string;
+    }) {
+        return http.post<ValidateQuantityResponse>('/picking/validate-quantity', request);
+    },
+
+    /**
+     * Guarda los datos de un item piqueado
+     * @param request - Objeto con los datos del item piqueado
+     * @param request.code - Código del artículo
+     * @param request.prefix - Prefijo del picking (opcional)
+     * @param request.number - Número del picking (opcional)
+     * @param request.pickedQuantity - Cantidad piqueada
+     * @param request.observation - Observación del item (opcional)
+     * @returns Promise con la respuesta del servidor incluyendo el estado del item
+     */
+    savePickedItem(request: SavePickedItemRequest) {
+        return http.post<SavePickedItemResponse>('/picking/save-item', request);
+    },
+
+    /**
+     * Obtiene información del picking para generar mensaje de faltante
+     * @param prefix - Prefijo del picking
+     * @param number - Número del picking
+     * @returns Promise con la información del picking
+     */
+    getPickingInformation(prefix: string, number: string) {
+        const endpoint = `/picking/information?prefix=${prefix}&number=${number}`;
+        return http.get<PickingInformationResponse>(endpoint);
+    },
+
+    /**
+     * Genera un mensaje de faltante basado en la información del picking
+     * @param items - Array de items del picking
+     * @returns String con el mensaje formateado
+     */
+    generateShortageMessage(items: PickingInformationItem[]): string {
+        if (!items || items.length === 0) {
+            return 'No hay items para procesar.';
+        }
+
+        const messages = items.map(item => {
+            const depositsInfo = item.deposits.map(deposit =>
+                `${deposit.desc} (${deposit.code}): ${deposit.calculatedStock}`
+            ).join('\n');
+
+            return `Artículo: ${item.description} (${item.code})
+Cantidad solicitada: ${item.requestedQuantity} unidades
+Stock disponible por depósito:
+
+${depositsInfo}`;
+        });
+
+        return messages.join('\n\n' + '='.repeat(50) + '\n\n');
+    },
+
+    /**
+     * Copia texto al portapapeles
+     * @param text - Texto a copiar
+     * @returns Promise que se resuelve cuando se copia exitosamente
+     */
+    async copyToClipboard(text: string): Promise<void> {
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch (err) {
+            // Fallback para navegadores que no soportan clipboard API
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+        }
+    },
+
+    /**
+     * Cancela un picking
+     * @param request - Objeto con el prefijo y número del picking a cancelar
+     * @param request.prefix - Prefijo del picking
+     * @param request.number - Número del picking
+     * @returns Promise con la respuesta del servidor indicando si se canceló exitosamente
+     */
+    cancelPicking(request: CancelPickingRequest) {
+        return http.post<CancelPickingResponse>('/picking/cancel', request);
+    },
+
+    /**
+     * Cierra un picking
+     * @param request - Objeto con el prefijo, número y ubicación del picking a cerrar
+     * @param request.prefix - Prefijo del picking
+     * @param request.number - Número del picking
+     * @param request.pickingLocation - Ubicación de armado del picking
+     * @returns Promise con la respuesta del servidor indicando si se cerró exitosamente
+     */
+    closePicking(request: ClosePickingRequest) {
+        return http.post<ClosePickingResponse>('/picking/close', request);
     }
 
+}
+
+// Interface para la respuesta de información del picking
+export interface PickingInformationResponse {
+    status: string;
+    statusMsg?: string;
+    data?: {
+        items: PickingInformationItem[];
+    };
+    [k: string]: unknown;
+}
+
+// Interface para un item de información del picking
+export interface PickingInformationItem {
+    code: string;
+    alternativeCode: string;
+    description: string;
+    requestedQuantity: number;
+    deposits: PickingInformationDeposit[];
+}
+
+// Interface para información de depósito en el picking
+export interface PickingInformationDeposit {
+    code: string;
+    desc: string;
+    calculatedStock: number;
+}
+
+// Interface para la solicitud de cancelación de picking
+export interface CancelPickingRequest {
+    prefix: string;
+    number: string;
+}
+
+// Interface para la respuesta de cancelación de picking
+export interface CancelPickingResponse {
+    status: string;
+    statusMsg?: string;
+    data?: {
+        cancelled: boolean;
+        prefix: string;
+        number: string;
+    };
+    [k: string]: unknown;
+}
+
+// Interface para la solicitud de cierre de picking
+export interface ClosePickingRequest {
+    prefix: string;
+    number: string;
+    pickingLocation: string;
+}
+
+// Interface para la respuesta de cierre de picking
+export interface ClosePickingResponse {
+    status: string;
+    statusMsg?: string;
+    data?: {
+        closed: boolean;
+        prefix: string;
+        number: string;
+        pickingLocation: string;
+    };
+    [k: string]: unknown;
 }

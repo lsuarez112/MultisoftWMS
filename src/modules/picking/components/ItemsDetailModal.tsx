@@ -21,17 +21,53 @@ export const ItemsDetailModal: React.FC<ItemsDetailModalProps> = ({
 
   if (!isOpen) return null;
 
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   if (!item.itemsConsolidados || item.itemsConsolidados.length === 0) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-          <h2 className="text-lg font-semibold mb-4" style={{ color: theme.palette.text.primary }}>
+      <div 
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 50
+        }}
+        onClick={handleBackdropClick}
+      >
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          padding: '24px',
+          maxWidth: '448px',
+          width: '100%',
+          margin: '0 16px'
+        }}>
+          <h2 style={{ 
+            fontSize: '18px', 
+            fontWeight: '600', 
+            marginBottom: '16px',
+            color: theme.palette.text.primary 
+          }}>
             Detalle de Items
           </h2>
-          <p className="text-center py-8" style={{ color: theme.palette.text.secondary }}>
+          <p style={{ 
+            textAlign: 'center', 
+            padding: '32px 0',
+            color: theme.palette.text.secondary 
+          }}>
             No hay items consolidados para mostrar
           </p>
-          <div className="flex justify-end">
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <MTSButton variant="ghost" onClick={onClose}>
               Cerrar
             </MTSButton>
@@ -42,50 +78,125 @@ export const ItemsDetailModal: React.FC<ItemsDetailModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex items-center justify-between w-full">
-            <h2 className="text-lg font-semibold" style={{ color: theme.palette.text.primary }}>
+    <div 
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 50,
+        padding: '16px'
+      }}
+      onClick={handleBackdropClick}
+    >
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '8px',
+        maxWidth: '896px',
+        width: '100%',
+        maxHeight: '90vh',
+        overflowY: 'auto'
+      }}>
+        <div style={{
+          padding: '24px',
+          borderBottom: '1px solid #e5e7eb'
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            width: '100%'
+          }}>
+            <h2 style={{ 
+              fontSize: '18px', 
+              fontWeight: '600',
+              color: theme.palette.text.primary 
+            }}>
               Detalle de Items Consolidados
             </h2>
-            <div className="flex items-center space-x-2">
-              <span className="text-sm" style={{ color: theme.palette.text.secondary }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <span style={{ 
+                fontSize: '14px',
+                color: theme.palette.text.secondary 
+              }}>
                 Total: {item.totalItems} items
               </span>
             </div>
           </div>
         </div>
         
-        <div className="p-6">
-          <div className="space-y-4">
+        <div style={{ padding: '24px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {item.itemsConsolidados.map((itemDetail, index) => (
               <div 
                 key={`${itemDetail.code}-${index}`}
-                className="border rounded-lg p-4 border-gray-200"
+                style={{
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '8px',
+                  padding: '16px'
+                }}
               >
-                <div className="flex justify-between items-start mb-2">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-base" style={{ color: theme.palette.text.primary }}>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: '8px'
+                }}>
+                  <div style={{ flex: 1 }}>
+                    <h3 style={{ 
+                      fontWeight: '600', 
+                      fontSize: '16px',
+                      color: theme.palette.text.primary 
+                    }}>
                       {itemDetail.code}
                     </h3>
-                    <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
+                    <p style={{ 
+                      fontSize: '14px',
+                      color: theme.palette.text.secondary 
+                    }}>
                       {itemDetail.description}
                     </p>
                   </div>
-                  <div className="text-right ml-4">
-                    <span className="text-lg font-bold" style={{ color: theme.palette.primary.main }}>
+                  <div style={{
+                    textAlign: 'right',
+                    marginLeft: '16px'
+                  }}>
+                    <span style={{ 
+                      fontSize: '18px', 
+                      fontWeight: 'bold',
+                      color: theme.palette.primary.main 
+                    }}>
                       {itemDetail.quantity}
                     </span>
-                    <p className="text-xs" style={{ color: theme.palette.text.secondary }}>
+                    <p style={{ 
+                      fontSize: '12px',
+                      color: theme.palette.text.secondary 
+                    }}>
                       unidades
                     </p>
                   </div>
                 </div>
                 
-                <div className="grid grid-cols-2 gap-4 text-sm">
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '16px',
+                  fontSize: '14px'
+                }}>
                   <div>
-                    <span className="font-medium" style={{ color: theme.palette.text.primary }}>
+                    <span style={{ 
+                      fontWeight: '500',
+                      color: theme.palette.text.primary 
+                    }}>
                       Depósito principal:
                     </span>
                     <p style={{ color: theme.palette.text.secondary }}>
@@ -93,7 +204,10 @@ export const ItemsDetailModal: React.FC<ItemsDetailModalProps> = ({
                     </p>
                   </div>
                   <div>
-                    <span className="font-medium" style={{ color: theme.palette.text.primary }}>
+                    <span style={{ 
+                      fontWeight: '500',
+                      color: theme.palette.text.primary 
+                    }}>
                       Ubicación principal:
                     </span>
                     <p style={{ color: theme.palette.text.secondary }}>
@@ -102,7 +216,10 @@ export const ItemsDetailModal: React.FC<ItemsDetailModalProps> = ({
                   </div>
                   {itemDetail.alternativeCode && (
                     <div>
-                      <span className="font-medium" style={{ color: theme.palette.text.primary }}>
+                      <span style={{ 
+                        fontWeight: '500',
+                        color: theme.palette.text.primary 
+                      }}>
                         Código alternativo:
                       </span>
                       <p style={{ color: theme.palette.text.secondary }}>
@@ -112,7 +229,10 @@ export const ItemsDetailModal: React.FC<ItemsDetailModalProps> = ({
                   )}
                   {itemDetail.brand && (
                     <div>
-                      <span className="font-medium" style={{ color: theme.palette.text.primary }}>
+                      <span style={{ 
+                        fontWeight: '500',
+                        color: theme.palette.text.primary 
+                      }}>
                         Marca:
                       </span>
                       <p style={{ color: theme.palette.text.secondary }}>

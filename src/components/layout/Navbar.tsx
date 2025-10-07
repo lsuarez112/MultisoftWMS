@@ -13,6 +13,8 @@ export default function Navbar() {
   const { showNotification, NotificationComponent } = useNotification();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isPickingDropdownOpen, setIsPickingDropdownOpen] = useState(false);
+  const [dropdownTimeout, setDropdownTimeout] = useState<NodeJS.Timeout | null>(null);
 
   // Efecto para detectar scroll
   useEffect(() => {
@@ -29,13 +31,22 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Limpiar timeout al desmontar el componente
+  useEffect(() => {
+    return () => {
+      if (dropdownTimeout) {
+        clearTimeout(dropdownTimeout);
+      }
+    };
+  }, [dropdownTimeout]);
+
   const handleLogout = async () => {
     await logout();
     showNotification('¡Sesión cerrada exitosamente!', 'success');
     
     // Esperar 1.5 segundos antes de redirigir para que se vea la notificación
     setTimeout(() => {
-      navigate('/login');
+      navigate('/loginPage');
     }, 1500);
   };
 
@@ -43,17 +54,44 @@ export default function Navbar() {
     return location.pathname === path;
   };
 
+  const isPickingActive = () => {
+    return location.pathname.startsWith('/pickingPage');
+  };
+
+  const handleMouseEnter = () => {
+    // Limpiar timeout si existe
+    if (dropdownTimeout) {
+      clearTimeout(dropdownTimeout);
+      setDropdownTimeout(null);
+    }
+    setIsPickingDropdownOpen(true);
+  };
+
+  const handleMouseLeave = () => {
+    // Crear timeout para ocultar después de 500ms
+    const timeout = setTimeout(() => {
+      setIsPickingDropdownOpen(false);
+    }, 500);
+    setDropdownTimeout(timeout);
+  };
+
   const menuItems = [
-    { name: 'Picking', path: '/picking', icon: 'picking' },
-    { name: 'Packing', path: '/packing', icon: 'packing' },
-    { name: 'Control', path: '/control', icon: 'control' },
-    { name: 'Remito', path: '/remito', icon: 'remito' },
+    { 
+      name: 'Picking', 
+      path: '/pickingPage', 
+      icon: 'picking',
+      hasSubmenu: true,
+      submenu: [
+        { name: 'Control', path: '/pickingPage/control', icon: 'control' }
+      ]
+    },
+    { name: 'Armado', path: '/packingPage', icon: 'packing' },
+    { name: 'Control', path: '/packingPage/control', icon: 'control' },
+    { name: 'Remito', path: '/remitoPage', icon: 'remito' },
   ];
 
   const actionItems = [
-    { name: 'Configuración', icon: 'settings', action: () => navigate('/settings') },
-    { name: 'Notificaciones', icon: 'bell', action: () => showNotification('Funcionalidad en desarrollo', 'info') },
-    { name: 'Mis Datos', icon: 'user', action: () => showNotification('Funcionalidad en desarrollo', 'info') },
+    { name: 'Configuración', icon: 'settings', action: () => navigate('/settingsPage') },
     { name: 'Log Out', icon: 'logout', action: handleLogout },
   ];
 
@@ -92,21 +130,50 @@ export default function Navbar() {
           </h3>
           <div className="space-y-2">
             {menuItems.map((item) => (
-              <button
-                key={item.path}
-                onClick={() => {
-                  navigate(item.path);
-                  setIsDrawerOpen(false);
-                }}
-                className={`w-full flex items-center px-3 py-2 text-left rounded-lg transition-all duration-200 hover:scale-105 ${
-                  isActive(item.path)
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-gray-700 hover:bg-gray-100'
-                }`}
-              >
-                <MTSIcon name={item.icon as any} size="small" className="mr-3" />
-                {item.name}
-              </button>
+              <div key={item.path}>
+                <button
+                  onClick={() => {
+                    navigate(item.path);
+                    setIsDrawerOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 text-left rounded-lg transition-all duration-200 hover:scale-105 ${
+                    (item.hasSubmenu ? isPickingActive() : isActive(item.path))
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <MTSIcon name={item.icon as any} size="small" className="mr-3" />
+                    {item.name}
+                  </div>
+                  {item.hasSubmenu && (
+                    <MTSIcon name="chevron-right" size="small" />
+                  )}
+                </button>
+                
+                {/* Submenú en móvil - expandible */}
+                {item.hasSubmenu && (
+                  <div className="ml-6 mt-1 space-y-1">
+                    {item.submenu?.map((subItem) => (
+                      <button
+                        key={subItem.path}
+                        onClick={() => {
+                          navigate(subItem.path);
+                          setIsDrawerOpen(false);
+                        }}
+                        className={`w-full flex items-center px-3 py-2 text-left rounded-lg transition-all duration-200 text-sm ${
+                          isActive(subItem.path)
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-gray-600 hover:bg-gray-100'
+                        }`}
+                      >
+                        <MTSIcon name={subItem.icon as any} size="small" className="mr-3" />
+                        {subItem.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -153,8 +220,7 @@ export default function Navbar() {
             onClick={() => navigate('/')}
             style={{ color: theme.palette.primary.main }}
           >
-            <MTSIcon name="settings" size="large" />
-            <span className={`ml-2 font-bold transition-all duration-500 ease-in-out ${
+            <span className={`font-bold transition-all duration-500 ease-in-out ${
               isScrolled ? 'text-lg' : 'text-xl'
             }`}>
               MultiSoft WMS
@@ -164,17 +230,57 @@ export default function Navbar() {
           {/* Menú central - Solo visible en desktop */}
           <div className="hidden md:flex items-center space-x-8">
             {menuItems.map((item) => (
-              <button
+              <div
                 key={item.path}
-                onClick={() => navigate(item.path)}
-                className={`capitalize transition-all duration-300 transform border-b-2 cursor-pointer hover:scale-105 ${
-                  isActive(item.path)
-                    ? 'text-gray-800 border-blue-500'
-                    : 'text-gray-600 border-transparent hover:text-gray-800 hover:border-blue-500'
-                }`}
+                className="relative"
+                onMouseEnter={() => item.hasSubmenu && handleMouseEnter()}
+                onMouseLeave={() => item.hasSubmenu && handleMouseLeave()}
               >
-                {item.name}
-              </button>
+                <button
+                  onClick={() => navigate(item.path)}
+                  className={`capitalize transition-all duration-300 transform border-b-2 cursor-pointer hover:scale-105 flex items-center ${
+                    (item.hasSubmenu ? isPickingActive() : isActive(item.path))
+                      ? 'text-gray-800 border-blue-500'
+                      : 'text-gray-600 border-transparent hover:text-gray-800 hover:border-blue-500'
+                  }`}
+                >
+                  {item.name}
+                  {item.hasSubmenu && (
+                    <MTSIcon name="chevron-down" size="small" className="ml-1" />
+                  )}
+                </button>
+                
+                {/* Submenú desplegable */}
+                {item.hasSubmenu && isPickingDropdownOpen && (
+                  <div 
+                    className="absolute top-full left-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50"
+                    onMouseEnter={handleMouseEnter}
+                    onMouseLeave={handleMouseLeave}
+                  >
+                    {item.submenu?.map((subItem) => (
+                      <button
+                        key={subItem.path}
+                        onClick={() => {
+                          navigate(subItem.path);
+                          setIsPickingDropdownOpen(false);
+                          if (dropdownTimeout) {
+                            clearTimeout(dropdownTimeout);
+                            setDropdownTimeout(null);
+                          }
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors duration-200 flex items-center ${
+                          isActive(subItem.path)
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <MTSIcon name={subItem.icon as any} size="small" className="mr-2" />
+                        {subItem.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
 

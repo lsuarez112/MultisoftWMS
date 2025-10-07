@@ -4,6 +4,7 @@ import { Box, Paper, Typography, Divider } from '@mui/material';
 interface DropdownItem {
   id: string;
   label?: string;
+  value?: string;
   icon?: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
@@ -11,11 +12,19 @@ interface DropdownItem {
 }
 
 interface MTSDropdownProps {
-  trigger: React.ReactNode;
+  trigger?: React.ReactNode;
   items: DropdownItem[];
   width?: number | string;
   align?: 'left' | 'right';
   className?: string;
+  // Props para modo select
+  placeholder?: string;
+  defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  onSelect?: (value: string) => void;
+  disabled?: boolean;
+  selectMode?: boolean;
 }
 
 export const MTSDropdown: React.FC<MTSDropdownProps> = ({
@@ -23,9 +32,18 @@ export const MTSDropdown: React.FC<MTSDropdownProps> = ({
   items,
   width = 200,
   align = 'right',
-  className = ''
+  className = '',
+  // Props para modo select
+  placeholder = 'Seleccionar...',
+  defaultValue,
+  value,
+  onChange,
+  onSelect,
+  disabled = false,
+  selectMode = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedValue, setSelectedValue] = useState(value || defaultValue || '');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,22 +59,72 @@ export const MTSDropdown: React.FC<MTSDropdownProps> = ({
     };
   }, []);
 
+  // Actualizar valor seleccionado cuando cambie la prop value
+  useEffect(() => {
+    if (value !== undefined) {
+      setSelectedValue(value);
+    }
+  }, [value]);
+
   const handleToggle = () => {
     setIsOpen(!isOpen);
   };
 
   const handleItemClick = (item: DropdownItem) => {
-    if (item.onClick && !item.disabled) {
+    if (item.disabled) return;
+    
+    if (selectMode && item.value) {
+      setSelectedValue(item.value);
+      setIsOpen(false);
+      
+      // Llamar tanto onChange como onSelect para compatibilidad
+      if (onChange) {
+        onChange(item.value);
+      }
+      if (onSelect) {
+        onSelect(item.value);
+      }
+    } else if (item.onClick) {
       item.onClick();
+      setIsOpen(false);
     }
-    setIsOpen(false);
   };
+
+  // Generar trigger para modo select si no se proporciona
+  const selectTrigger = selectMode ? (
+    <Box
+      onClick={() => !disabled && handleToggle()}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        px: 2,
+        py: 1.5,
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: 1,
+        backgroundColor: 'background.paper',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.6 : 1,
+        '&:hover': {
+          borderColor: disabled ? 'divider' : 'primary.main'
+        }
+      }}
+    >
+      <Typography variant="body2" color={selectedValue ? 'text.primary' : 'text.secondary'}>
+        {selectedValue ? items.find(item => item.value === selectedValue)?.label : placeholder}
+      </Typography>
+      <Box sx={{ ml: 1, transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
+        ▼
+      </Box>
+    </Box>
+  ) : null;
 
   return (
     <Box ref={dropdownRef} className={`relative inline-block ${className}`}>
       {/* Trigger button */}
-      <Box onClick={handleToggle} sx={{ cursor: 'pointer' }}>
-        {trigger}
+      <Box onClick={selectMode ? undefined : handleToggle} sx={{ cursor: selectMode ? 'default' : 'pointer' }}>
+        {selectMode ? selectTrigger : trigger}
       </Box>
 
       {/* Dropdown menu */}
@@ -100,6 +168,7 @@ export const MTSDropdown: React.FC<MTSDropdownProps> = ({
                     py: 1.5,
                     cursor: item.disabled ? 'not-allowed' : 'pointer',
                     color: item.disabled ? 'text.disabled' : 'text.primary',
+                    backgroundColor: selectMode && item.value === selectedValue ? 'primary.light' : 'transparent',
                     transition: 'all 0.2s ease',
                     '&:hover': {
                       backgroundColor: item.disabled ? 'transparent' : 'action.hover'

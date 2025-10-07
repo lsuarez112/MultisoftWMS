@@ -1,4 +1,3 @@
-import React from 'react';
 import { useTheme } from '@/theme/ThemeContext';
 
 export default function Footer() {
@@ -25,27 +24,27 @@ export default function Footer() {
              <h3 className="text-lg font-semibold mb-4">Enlaces Rápidos</h3>
              <ul className="space-y-2 text-sm">
                <li>
-                 <a href="/picking" className="text-gray-100 hover:text-white transition-colors">
+                 <a href="/pickingPage" className="text-gray-100 hover:text-white transition-colors">
                    Picking
                  </a>
                </li>
                <li>
-                 <a href="/packing" className="text-gray-100 hover:text-white transition-colors">
+                 <a href="/packingPage" className="text-gray-100 hover:text-white transition-colors">
                    Packing
                  </a>
                </li>
                <li>
-                 <a href="/control" className="text-gray-100 hover:text-white transition-colors">
+                 <a href="/controlPage" className="text-gray-100 hover:text-white transition-colors">
                    Control
                  </a>
                </li>
                <li>
-                 <a href="/remito" className="text-gray-100 hover:text-white transition-colors">
+                 <a href="/remitoPage" className="text-gray-100 hover:text-white transition-colors">
                    Remito
                  </a>
                </li>
                <li>
-                 <a href="/settings" className="text-gray-100 hover:text-white transition-colors">
+                 <a href="/settingsPage" className="text-gray-100 hover:text-white transition-colors">
                    Configuraciones
                  </a>
                </li>
@@ -65,18 +64,10 @@ export default function Footer() {
         
                  {/* Línea divisoria y copyright */}
          <div className="border-t border-white/20 mt-8 pt-6">
-           <div className="flex flex-col md:flex-row justify-between items-center">
+           <div className="flex justify-center">
              <p className="text-sm text-gray-100">
                © 2024 MultiSoft WMS. Todos los derechos reservados.
              </p>
-             <div className="flex space-x-4 mt-4 md:mt-0">
-               <a href="#" className="text-gray-100 hover:text-white transition-colors text-sm">
-                 Política de Privacidad
-               </a>
-               <a href="#" className="text-gray-100 hover:text-white transition-colors text-sm">
-                 Términos de Servicio
-               </a>
-             </div>
            </div>
          </div>
       </div>

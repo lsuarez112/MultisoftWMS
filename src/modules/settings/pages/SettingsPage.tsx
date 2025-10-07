@@ -9,44 +9,16 @@ import {
   MenuItem,
   FormControl,
   Select,
-  TextField,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TablePagination,
-  TableRow,
-  TableSortLabel,
-  Paper,
-  Checkbox,
-  IconButton,
-  Tooltip,
-  FormControlLabel,
-  Switch,
-  Typography,
-  Toolbar,
-  alpha
+  TextField
 } from '@mui/material';
 import type { Theme, SelectChangeEvent } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
 
-// Función para ocultar elementos visualmente pero mantenerlos accesibles
-const visuallyHidden = {
-  border: 0,
-  margin: -1,
-  padding: 0,
-  width: '1px',
-  height: '1px',
-  overflow: 'hidden',
-  position: 'absolute',
-  whiteSpace: 'nowrap',
-  wordWrap: 'normal',
-} as const;
-import { AppLayout, MTSButton, MTSBadge, MTSIcon } from '@/components';
+import { AppLayout, MTSButton, MTSBadge, MTSIcon, MTSMultiSelect } from '@/components';
+import type { MTSMultiSelectOption } from '@/components/ui/MTSMultiSelect';
 import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
-import type { TipoDocumento, EstadoDocumento, PickingConfigPayload, Deposito, User } from '../api/settings.api';
+import { UsersTable } from '../components';
+import type { EstadoDocumento, PickingConfigPayload, PickingControlConfigPayload, PackingConfigPayload, PackingControlConfigPayload, RemitoConfigPayload, Deposito, User, Zona, Cliente } from '../api/settings.api';
 
 // Constantes para el select múltiple
 const ITEM_HEIGHT = 48;
@@ -80,201 +52,9 @@ function capitalizarTexto(texto: string): string {
     .join(' ');
 }
 
-// Interfaces para la tabla de usuarios
-interface UserData {
-  id: number;
-  userId: string;
-  apellido: string;
-  nombre: string;
-  deposito: string;
-  ubicacion: string;
-}
-
-// Datos de prueba para usuarios
-const createUserData = (
-  id: number,
-  userId: string,
-  apellido: string,
-  nombre: string,
-  deposito: string,
-  ubicacion: string,
-): UserData => {
-  return {
-    id,
-    userId,
-    apellido,
-    nombre,
-    deposito,
-    ubicacion,
-  };
-};
-
-const userRows: UserData[] = [];
-
-// Opciones de depósitos (se cargarán desde el API)
-const depositosOptions: string[] = [];
 
 
 
-// Funciones de ordenamiento
-function descendingComparator<T>(a: T, b: T, orderBy: keyof T) {
-  if (b[orderBy] < a[orderBy]) {
-    return -1;
-  }
-  if (b[orderBy] > a[orderBy]) {
-    return 1;
-  }
-  return 0;
-}
-
-type Order = 'asc' | 'desc';
-
-function getComparator<Key extends keyof any>(
-  order: Order,
-  orderBy: Key,
-): (
-  a: { [key in Key]: number | string },
-  b: { [key in Key]: number | string },
-) => number {
-  return order === 'desc'
-    ? (a, b) => descendingComparator(a, b, orderBy)
-    : (a, b) => -descendingComparator(a, b, orderBy);
-}
-
-// Configuración de las columnas de la tabla
-interface HeadCell {
-  disablePadding: boolean;
-  id: keyof UserData;
-  label: string;
-  numeric: boolean;
-}
-
-const headCells: readonly HeadCell[] = [
-  {
-    id: 'userId',
-    numeric: false,
-    disablePadding: false,
-    label: 'Id Usuario',
-  },
-  {
-    id: 'apellido',
-    numeric: false,
-    disablePadding: false,
-    label: 'Apellido',
-  },
-  {
-    id: 'nombre',
-    numeric: false,
-    disablePadding: false,
-    label: 'Nombre',
-  },
-  {
-    id: 'deposito',
-    numeric: false,
-    disablePadding: false,
-    label: 'Depósito',
-  },
-  {
-    id: 'ubicacion',
-    numeric: false,
-    disablePadding: false,
-    label: 'Ubicación',
-  },
-];
-
-// Props para el header de la tabla
-interface EnhancedTableHeadProps {
-  onRequestSort: (event: React.MouseEvent<unknown>, property: keyof UserData) => void;
-  order: Order;
-  orderBy: string;
-}
-
-// Componente del header de la tabla
-function EnhancedTableHead(props: EnhancedTableHeadProps) {
-  const { order, orderBy, onRequestSort } = props;
-  const createSortHandler =
-    (property: keyof UserData) => (event: React.MouseEvent<unknown>) => {
-      onRequestSort(event, property);
-    };
-
-  return (
-    <TableHead>
-      <TableRow>
-        {headCells.map((headCell) => (
-          <TableCell
-            key={headCell.id}
-            align={headCell.numeric ? 'right' : 'left'}
-            padding={headCell.disablePadding ? 'none' : 'normal'}
-            sortDirection={orderBy === headCell.id ? order : false}
-          >
-            <TableSortLabel
-              active={orderBy === headCell.id}
-              direction={orderBy === headCell.id ? order : 'asc'}
-              onClick={createSortHandler(headCell.id)}
-            >
-              {headCell.label}
-              {orderBy === headCell.id ? (
-                <Box component="span" sx={visuallyHidden}>
-                  {order === 'desc' ? 'sorted descending' : 'sorted ascending'}
-                </Box>
-              ) : null}
-            </TableSortLabel>
-          </TableCell>
-        ))}
-      </TableRow>
-    </TableHead>
-  );
-}
-
-// Props para la toolbar de la tabla
-interface EnhancedTableToolbarProps {
-  searchTerm: string;
-  onSearchChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-}
-
-// Componente de la toolbar de la tabla
-function EnhancedTableToolbar(props: EnhancedTableToolbarProps) {
-  const { searchTerm, onSearchChange } = props;
-  return (
-    <Toolbar
-      sx={{
-        pl: { sm: 2 },
-        pr: { xs: 1, sm: 1 },
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}
-    >
-      <Typography
-        sx={{ flex: '1 1 100%' }}
-        variant="h6"
-        id="tableTitle"
-        component="div"
-      >
-        Preasignaciones de Depósitos y Ubicaciones
-      </Typography>
-             <TextField
-         placeholder="Buscar usuario..."
-         value={searchTerm}
-         onChange={onSearchChange}
-         size="small"
-         sx={{ minWidth: 250 }}
-         InputProps={{
-           startAdornment: (
-             <div style={{ display: 'flex', alignItems: 'center', marginRight: '8px' }}>
-               <MTSIcon 
-                 name="search" 
-                 size="small" 
-                 className="" 
-                 color="rgba(0, 0, 0, 0.6)" 
-               />
-             </div>
-           ),
-         }}
-       />
-    </Toolbar>
-  );
-}
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -313,6 +93,9 @@ export default function SettingsPage() {
   const [selectedTiposDocumentos, setSelectedTiposDocumentos] = useState<string[]>([]);
   const [loadingTiposDocumentos, setLoadingTiposDocumentos] = useState(false);
 
+  const [tiposDocumentosGenerar, setTiposDocumentosGenerar] = useState<Array<{ id: string, name: string, letter: string }>>([]);
+  const [loadingTiposDocumentosGenerar, setLoadingTiposDocumentosGenerar] = useState(false);
+
   // Estados para depósitos
   const [depositos, setDepositos] = useState<Deposito[]>([]);
   const [loadingDepositos, setLoadingDepositos] = useState(false);
@@ -325,6 +108,9 @@ export default function SettingsPage() {
   const [estadosDocumentos, setEstadosDocumentos] = useState<EstadoDocumento[]>([]);
   const [selectedEstadoPreparar, setSelectedEstadoPreparar] = useState<string>('');
   const [selectedEstadoPicking, setSelectedEstadoPicking] = useState<string>('');
+  const [selectedEstadoArmado, setSelectedEstadoArmado] = useState<string>('');
+  const [selectedEstadoProcesoArmado, setSelectedEstadoProcesoArmado] = useState<string>('');
+  const [selectedEstadoControlPicking, setSelectedEstadoControlPicking] = useState<string>('');
   const [loadingEstadosDocumentos, setLoadingEstadosDocumentos] = useState(false);
 
   // Estados para fechas y días de búsqueda
@@ -336,6 +122,32 @@ export default function SettingsPage() {
   // Estado para prefijo de picking
   const [prefijoPicking, setPrefijoPicking] = useState<string>('');
 
+  // Estado para consolidar documentos listos para pickear
+  const [consolidarDocumentos, setConsolidarDocumentos] = useState<boolean>(false);
+
+  // Estados para prioridad de pickeo
+  const [zonasPrioridadPickeo, setZonasPrioridadPickeo] = useState<string[]>([]);
+  const [clientesPrioridadPickeo, setClientesPrioridadPickeo] = useState<string[]>([]);
+
+  // Estados para datos de zonas y clientes
+  const [zonas, setZonas] = useState<Zona[]>([]);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [loadingZonas, setLoadingZonas] = useState(false);
+  const [loadingClientes, setLoadingClientes] = useState(false);
+
+  // Estados para fechas de Armado
+  const [fechaDesdeArmado, setFechaDesdeArmado] = useState<string>('');
+  const [diasDesdeActualArmado, setDiasDesdeActualArmado] = useState<string>('');
+  const [fechaHastaArmado, setFechaHastaArmado] = useState<string>('');
+  const [diasHastaActualArmado, setDiasHastaActualArmado] = useState<string>('');
+
+  // Estados para Armado Control
+  const [selectedEstadoControlArmado, setSelectedEstadoControlArmado] = useState<string>('');
+  const [selectedDocumentoGenerar, setSelectedDocumentoGenerar] = useState<string>('');
+  const [prefijoDocumentoArmadoControl, setPrefijoDocumentoArmadoControl] = useState<string>('');
+  const [selectedEstadoDocumentoControlado, setSelectedEstadoDocumentoControlado] = useState<string>('');
+
+
   // Estados para puertas de panel
   const [puertaPicking, setPuertaPicking] = useState<number | undefined>(undefined);
   const [puertaPickingControl, setPuertaPickingControl] = useState<number | undefined>(undefined);
@@ -344,29 +156,20 @@ export default function SettingsPage() {
   const [puertaRemitos, setPuertaRemitos] = useState<number | undefined>(undefined);
   const [puertaReportes, setPuertaReportes] = useState<number | undefined>(undefined);
 
-  // Estados para la tabla de usuarios
-  const [order, setOrder] = useState<Order>('asc');
-  const [orderBy, setOrderBy] = useState<keyof UserData>('userId');
-  const [selected, setSelected] = useState<readonly number[]>([]);
-  const [page, setPage] = useState(0);
-  const [dense, setDense] = useState(true);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
-  const [userData, setUserData] = useState<UserData[]>(userRows);
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  // Estados para configuración de remitos
+  const [prefijoRemitoTransferencia, setPrefijoRemitoTransferencia] = useState<number | undefined>(undefined);
 
-  // Función para convertir usuarios reales al formato de la tabla
-  const convertirUsuariosATabla = (usuarios: User[]): UserData[] => {
-    return usuarios.map((user) => ({
-      id: user.id,
-      userId: `usrNro-${user.id.toString().padStart(3, '0')}`,
-      apellido: user.lastName || '',
-      nombre: user.name || '',
-      deposito: user.deposit || '', // Este campo ahora contendrá el código del depósito
-      ubicacion: user.locations || ''
-    }));
-  };
+  // Estado para controlar pickings
+  const [controlarPickings, setControlarPickings] = useState<boolean>(false);
 
-  const handleChange = (event: React.SyntheticEvent, newValue: number) => {
+  // Estado para consultar faltante solo en depósito asignado
+  const [consultarFaltanteSoloDepositoAsignado, setConsultarFaltanteSoloDepositoAsignado] = useState<boolean>(false);
+
+  // Estado para permitir pickear más que la indicada
+  const [permitirPickearMasQueIndicada, setPermitirPickearMasQueIndicada] = useState<boolean>(false);
+
+
+  const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
     setValue(newValue);
   };
 
@@ -382,6 +185,21 @@ export default function SettingsPage() {
       showNotification('Error al cargar tipos de documentos', 'error');
     } finally {
       setLoadingTiposDocumentos(false);
+    }
+  };
+
+  // Cargar tipos de documentos a generar
+  const cargarTiposDocumentosGenerar = async () => {
+    setLoadingTiposDocumentosGenerar(true);
+    try {
+      const response = await API.settings.getTiposDocumentosGenerar();
+      if (response.data && response.data.types) {
+        setTiposDocumentosGenerar(response.data.types);
+      }
+    } catch (error) {
+      showNotification('Error al cargar tipos de documentos a generar', 'error');
+    } finally {
+      setLoadingTiposDocumentosGenerar(false);
     }
   };
 
@@ -405,11 +223,9 @@ export default function SettingsPage() {
     setLoadingUsuarios(true);
     try {
       const response = await API.settings.getUsers();
+
       if (response.data && response.data.users) {
         setUsuariosReales(response.data.users);
-        // Convertir y actualizar los datos de la tabla
-        const usuariosConvertidos = convertirUsuariosATabla(response.data.users);
-        setUserData(usuariosConvertidos);
       }
     } catch (error) {
       showNotification('Error al cargar usuarios', 'error');
@@ -455,10 +271,6 @@ export default function SettingsPage() {
           setSelectedEstadoPreparar(config.prepareState);
         }
 
-        // Establecer estado de pedido en picking
-        if (config.pickingState) {
-          setSelectedEstadoPicking(config.pickingState);
-        }
 
         // Establecer fechas y días de búsqueda
         if (config.dateFrom) {
@@ -478,19 +290,147 @@ export default function SettingsPage() {
         if (config.prefijoPicking) {
           setPrefijoPicking(config.prefijoPicking);
         }
+
+        // Establecer consultar faltante solo en depósito asignado
+        if (config.consultarFaltanteSoloDepositoAsignado !== undefined) {
+          setConsultarFaltanteSoloDepositoAsignado(config.consultarFaltanteSoloDepositoAsignado);
+        }
+
+        // Establecer permitir pickear más que la indicada
+        if (config.permitirPickearMasQueIndicada !== undefined) {
+          setPermitirPickearMasQueIndicada(config.permitirPickearMasQueIndicada);
+        }
+
+        // Establecer consolidar documentos listos
+        if (config.consolidarDocumentos !== undefined) {
+          setConsolidarDocumentos(config.consolidarDocumentos);
+        }
+
+        // Establecer zonas de prioridad de pickeo
+        if (config.zonasPrioridadPickeo && Array.isArray(config.zonasPrioridadPickeo)) {
+          setZonasPrioridadPickeo(config.zonasPrioridadPickeo);
+        }
+
+        // Establecer clientes de prioridad de pickeo
+        if (config.clientesPrioridadPickeo && Array.isArray(config.clientesPrioridadPickeo)) {
+          setClientesPrioridadPickeo(config.clientesPrioridadPickeo);
+        }
       }
     } catch (error) {
       showNotification('Error al cargar configuración de picking', 'error');
     }
   };
 
+  const cargarConfiguracionPickingControl = async () => {
+    try {
+      const response = await API.settings.getPickingControlConfig();
+
+      if (response.data) {
+        const config = response.data;
+
+        if (config.moduleKey !== undefined) {
+          setPuertaPickingControl(config.moduleKey);
+        }
+
+        if (config.controlarPickings !== undefined) {
+          setControlarPickings(config.controlarPickings);
+        }
+
+        if (config.controlState) {
+          setSelectedEstadoControlPicking(config.controlState);
+        }
+      }
+    } catch (error) {
+      showNotification('Error al cargar configuración de picking control', 'error');
+    }
+  };
+
+  // Cargar configuración de packing/armado
+  const cargarConfiguracionPacking = async () => {
+    try {
+      const response = await API.settings.getPackingConfig();
+
+      if (response.data) {
+        const config = response.data;
+
+        if (config.moduleKey !== undefined) {
+          setPuertaPacking(config.moduleKey);
+        }
+
+        if (config.buildState) {
+          setSelectedEstadoArmado(config.buildState);
+        }
+
+        if (config.processState) {
+          setSelectedEstadoProcesoArmado(config.processState);
+        }
+
+        // Establecer fechas de Armado
+        if (config.dateFrom) {
+          setFechaDesdeArmado(config.dateFrom);
+        }
+        if (config.daysFromCurrent) {
+          setDiasDesdeActualArmado(config.daysFromCurrent);
+        }
+        if (config.dateTo) {
+          setFechaHastaArmado(config.dateTo);
+        }
+        if (config.daysToCurrent) {
+          setDiasHastaActualArmado(config.daysToCurrent);
+        }
+      }
+    } catch (error) {
+      showNotification('Error al cargar configuración de packing', 'error');
+    }
+  };
+
+  // Cargar configuración de packing control
+  const cargarConfiguracionPackingControl = async () => {
+    try {
+      const response = await API.settings.getPackingControlConfig();
+
+      if (response.data) {
+        const config = response.data;
+
+        if (config.moduleKey !== undefined) {
+          setPuertaPackingControl(config.moduleKey);
+        }
+
+        if (config.controlState) {
+          setSelectedEstadoControlArmado(config.controlState);
+        }
+
+        if (config.documentType) {
+          setSelectedDocumentoGenerar(config.documentType);
+        }
+
+        if (config.documentPrefix) {
+          setPrefijoDocumentoArmadoControl(config.documentPrefix);
+        }
+
+        if (config.controlledDocumentState) {
+          setSelectedEstadoDocumentoControlado(config.controlledDocumentState);
+        }
+      }
+    } catch (error) {
+      showNotification('Error al cargar configuración de packing control', 'error');
+    }
+  };
+
   // Cargar datos cuando se monta el componente
   useEffect(() => {
     cargarTiposDocumentos();
+    cargarTiposDocumentosGenerar();
     cargarEstadosDocumentos();
     cargarConfiguracionPicking();
+    cargarConfiguracionPickingControl();
+    cargarConfiguracionPacking();
+    cargarConfiguracionPackingControl();
+    cargarConfiguracionRemitos();
     cargarDepositos();
     cargarUsuarios();
+    cargarZonas();
+    cargarClientes();
   }, []);
 
   // Manejar cambio en el select múltiple
@@ -510,6 +450,34 @@ export default function SettingsPage() {
 
   const handleEstadoPickingChange = (event: SelectChangeEvent<string>) => {
     setSelectedEstadoPicking(event.target.value);
+  };
+
+  const handleEstadoArmadoChange = (event: SelectChangeEvent<string>) => {
+    setSelectedEstadoArmado(event.target.value);
+  };
+
+  const handleEstadoProcesoArmadoChange = (event: SelectChangeEvent<string>) => {
+    setSelectedEstadoProcesoArmado(event.target.value);
+  };
+
+  const handleEstadoControlPickingChange = (event: SelectChangeEvent<string>) => {
+    setSelectedEstadoControlPicking(event.target.value);
+  };
+
+  const handleEstadoControlArmadoChange = (event: SelectChangeEvent<string>) => {
+    setSelectedEstadoControlArmado(event.target.value);
+  };
+
+  const handleDocumentoGenerarChange = (event: SelectChangeEvent<string>) => {
+    setSelectedDocumentoGenerar(event.target.value);
+  };
+
+  const handleEstadoDocumentoControladoChange = (event: SelectChangeEvent<string>) => {
+    setSelectedEstadoDocumentoControlado(event.target.value);
+  };
+
+  const handlePrefijoDocumentoArmadoControlChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setPrefijoDocumentoArmadoControl(event.target.value);
   };
 
   // Manejar cambios en fechas y días
@@ -535,6 +503,31 @@ export default function SettingsPage() {
     setDiasHastaActual(event.target.value);
     // Limpiar fecha cuando se selecciona días
     setFechaHasta('');
+  };
+
+  // Manejar cambios en fechas de Armado
+  const handleFechaDesdeArmadoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setFechaDesdeArmado(event.target.value);
+    // Limpiar días cuando se selecciona fecha específica
+    setDiasDesdeActualArmado('');
+  };
+
+  const handleDiasDesdeActualArmadoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setDiasDesdeActualArmado(event.target.value);
+    // Limpiar fecha cuando se selecciona días
+    setFechaDesdeArmado('');
+  };
+
+  const handleFechaHastaArmadoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setFechaHastaArmado(event.target.value);
+    // Limpiar días cuando se selecciona fecha específica
+    setDiasHastaActualArmado('');
+  };
+
+  const handleDiasHastaActualArmadoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setDiasHastaActualArmado(event.target.value);
+    // Limpiar fecha cuando se selecciona días
+    setFechaHastaArmado('');
   };
 
   // Manejar cambios en puertas de panel
@@ -568,7 +561,113 @@ export default function SettingsPage() {
     setPuertaReportes(isNaN(value) ? undefined : value);
   };
 
+  const handlePrefijoRemitoTransferenciaChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseInt(event.target.value);
+    setPrefijoRemitoTransferencia(isNaN(value) ? undefined : value);
+  };
 
+  // Manejar cambios en prioridad de pickeo
+  const handleZonasPrioridadPickeoChange = (value: (string | number)[]) => {
+    setZonasPrioridadPickeo(value as string[]);
+  };
+
+  const handleClientesPrioridadPickeoChange = (value: (string | number)[]) => {
+    setClientesPrioridadPickeo(value as string[]);
+  };
+
+  // Datos de prueba para prioridad de pickeo
+  const zonasTest: MTSMultiSelectOption[] = [
+    { value: 'ZONA-A', label: 'Zona A - Almacén Principal' },
+    { value: 'ZONA-B', label: 'Zona B - Refrigerado' },
+    { value: 'ZONA-C', label: 'Zona C - Congelado' },
+    { value: 'ZONA-D', label: 'Zona D - Seco' },
+    { value: 'ZONA-E', label: 'Zona E - Químicos' },
+    { value: 'ZONA-F', label: 'Zona F - Frágil' },
+    { value: 'ZONA-G', label: 'Zona G - Pesado' },
+    { value: 'ZONA-H', label: 'Zona H - Líquidos' },
+  ];
+
+  const clientesTest: MTSMultiSelectOption[] = [
+    { value: 'CLI-001', label: 'Cliente 001 - Empresa ABC S.A.' },
+    { value: 'CLI-002', label: 'Cliente 002 - Distribuidora XYZ' },
+    { value: 'CLI-003', label: 'Cliente 003 - Supermercado 123' },
+    { value: 'CLI-004', label: 'Cliente 004 - Farmacia Central' },
+    { value: 'CLI-005', label: 'Cliente 005 - Restaurante El Buen Sabor' },
+    { value: 'CLI-006', label: 'Cliente 006 - Tienda de Conveniencia' },
+    { value: 'CLI-007', label: 'Cliente 007 - Hospital San José' },
+    { value: 'CLI-008', label: 'Cliente 008 - Escuela Primaria' },
+    { value: 'CLI-009', label: 'Cliente 009 - Hotel Plaza' },
+    { value: 'CLI-010', label: 'Cliente 010 - Oficina Corporativa' },
+  ];
+
+  // Funciones para cargar zonas y clientes
+  const cargarZonas = async () => {
+    try {
+      setLoadingZonas(true);
+      const response = await API.settings.getZonas();
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        setZonas(response.data?.zones || []);
+      } else {
+        showNotification('Error al cargar zonas', 'error');
+      }
+    } catch (error) {
+      showNotification('Error al cargar zonas', 'error');
+    } finally {
+      setLoadingZonas(false);
+    }
+  };
+
+  const cargarClientes = async () => {
+    try {
+      setLoadingClientes(true);
+      const response = await API.settings.getClientes();
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        setClientes(response.data?.clients || []);
+      } else {
+        showNotification('Error al cargar clientes', 'error');
+      }
+    } catch (error) {
+      showNotification('Error al cargar clientes', 'error');
+    } finally {
+      setLoadingClientes(false);
+    }
+  };
+
+  // Guardar configuración de armado
+  const guardarConfiguracionArmado = async () => {
+    try {
+      const payload: PackingConfigPayload = {
+        moduleKey: puertaPacking,
+        buildState: selectedEstadoArmado,
+        processState: selectedEstadoProcesoArmado || undefined,
+        dateFrom: fechaDesdeArmado || undefined,
+        daysFromCurrent: diasDesdeActualArmado || undefined,
+        dateTo: fechaHastaArmado || undefined,
+        daysToCurrent: diasHastaActualArmado || undefined
+      };
+
+      const response = await API.settings.savePackingConfig(payload);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        showNotification(
+          response.statusMsg || 'Configuración de armado guardada exitosamente',
+          'success'
+        );
+      } else {
+        showNotification(
+          response.statusMsg || 'Error al guardar la configuración de armado',
+          'error'
+        );
+      }
+    } catch (error) {
+      showNotification(
+        'Error de conexión al guardar la configuración de armado',
+        'error'
+      );
+    }
+  };
 
   // Guardar configuración de picking
   const guardarConfiguracionPicking = async () => {
@@ -578,12 +677,16 @@ export default function SettingsPage() {
         moduleKey: puertaPicking,
         documentTypes: selectedTiposDocumentos,
         prepareState: selectedEstadoPreparar,
-        pickingState: selectedEstadoPicking,
         dateFrom: fechaDesde || undefined,
         daysFromCurrent: diasDesdeActual || undefined,
         dateTo: fechaHasta || undefined,
         daysToCurrent: diasHastaActual || undefined,
-        prefijoPicking: prefijoPicking || undefined
+        prefijoPicking: prefijoPicking || undefined,
+        consultarFaltanteSoloDepositoAsignado: consultarFaltanteSoloDepositoAsignado,
+        permitirPickearMasQueIndicada: permitirPickearMasQueIndicada,
+        consolidarDocumentos: consolidarDocumentos,
+        zonasPrioridadPickeo: zonasPrioridadPickeo,
+        clientesPrioridadPickeo: clientesPrioridadPickeo
       };
 
       const response = await API.settings.savePickingConfig(payload);
@@ -607,197 +710,123 @@ export default function SettingsPage() {
     }
   };
 
-  // Estados para la sección de test
-  const [testEndpoint, setTestEndpoint] = useState<string>('');
-  const [testResult, setTestResult] = useState<any>(null);
-  const [testLoading, setTestLoading] = useState(false);
-  const [testError, setTestError] = useState<string | null>(null);
-
-  // Función para hacer test de endpoints
-  const testEndpointCall = async () => {
-    if (!testEndpoint.trim()) {
-      showNotification('Por favor ingresa un endpoint para probar', 'warning');
-      return;
-    }
-
-    setTestLoading(true);
-    setTestResult(null);
-    setTestError(null);
-
+  // Guardar configuración de picking control
+  const guardarConfiguracionPickingControl = async () => {
     try {
-      let response;
-      const endpoint = testEndpoint.trim();
-      
-      // Parsear el endpoint para detectar parámetros
-      const [baseEndpoint, queryString] = endpoint.split('?');
-      const params: any = {};
-      
-      // Si hay query string, parsear parámetros clave-valor
-      if (queryString) {
-        const searchParams = new URLSearchParams(queryString);
-        searchParams.forEach((value, key) => {
-          params[key] = value;
-        });
+      const payload: PickingControlConfigPayload = {
+        moduleKey: puertaPickingControl,
+        controlarPickings: controlarPickings,
+        controlState: selectedEstadoControlPicking
+      };
+
+      const response = await API.settings.savePickingControlConfig(payload);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        showNotification(
+          response.statusMsg || 'Configuración de picking control guardada exitosamente',
+          'success'
+        );
+      } else {
+        showNotification(
+          response.statusMsg || 'Error al guardar la configuración de picking control',
+          'error'
+        );
       }
-      
-      // Limpiar el endpoint base (remover barras iniciales)
-      const cleanEndpoint = baseEndpoint.replace(/^\/+/, '').toLowerCase();
-      
-      // Parsear endpoint y parámetros
-
-      // Mapeo de endpoints comunes para usar métodos específicos de la API
-      switch (cleanEndpoint) {
-        case 'auth/me':
-          response = await API.auth.me();
-          break;
-        case 'auth':
-          response = await API.auth.validateLogin();
-          break;
-        case 'config/tipos-documentos':
-        case 'tipos-documentos':
-        case 'tipos':
-          response = await API.settings.getTiposDocumentos();
-          break;
-        case 'config/users':
-        case 'users':
-        case 'usuarios':
-          response = await API.settings.getUsers();
-          break;
-        case 'picking/data':
-        case 'picking':
-          // Usar parámetros parseados automáticamente
-          response = await API.picking.getPickingData(params);
-          break;
-        case 'config/estados-documentos':
-        case 'estados-documentos':
-        case 'estados':
-          response = await API.settings.getEstadosDocumentos();
-          break;
-        case 'config/picking':
-        case 'picking-config':
-          response = await API.settings.getPickingConfig();
-          break;
-        case 'config/depositos':
-        case 'depositos':
-          response = await API.settings.getDepositos();
-          break;
-        case 'config/user-destiny':
-        case 'user-destiny':
-          // Para este endpoint necesitaríamos datos de ejemplo, pero lo incluimos en la lista
-          showNotification('Este endpoint requiere datos específicos (user, destiny, deposit/location)', 'info');
-          return;
-        default:
-          // Para cualquier otro endpoint, hacer una llamada GET genérica
-          // Construir URL con parámetros si existen
-          let url = cleanEndpoint;
-          if (Object.keys(params).length > 0) {
-            const searchParams = new URLSearchParams(params);
-            url += `?${searchParams.toString()}`;
-          }
-          
-          response = await fetch(url, {
-            method: 'GET',
-            headers: {
-              'Content-Type': 'application/json',
-              // Incluir headers de autorización si es necesario
-              ...(localStorage.getItem('token') && {
-                'Authorization': `Bearer ${localStorage.getItem('token')}`
-              })
-            }
-          });
-          
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-          }
-          
-          response = await response.json();
-          break;
-      }
-
-      setTestResult(response);
-      showNotification(`Test exitoso para: ${endpoint}`, 'success');
-    } catch (error: any) {
-      const errorMessage = error.response?.data?.message || error.message || 'Error desconocido';
-      setTestError(errorMessage);
-      showNotification(`Error en test: ${errorMessage}`, 'error');
-    } finally {
-      setTestLoading(false);
-    }
-  };
-
-  // Función para limpiar resultados
-  const clearTestResults = () => {
-    setTestResult(null);
-    setTestError(null);
-    setTestEndpoint('');
-  };
-
-  // Funciones para manejar la tabla de usuarios
-  const handleRequestSort = (
-    event: React.MouseEvent<unknown>,
-    property: keyof UserData,
-  ) => {
-    const isAsc = orderBy === property && order === 'asc';
-    setOrder(isAsc ? 'desc' : 'asc');
-    setOrderBy(property);
-  };
-
-  const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.checked) {
-      const newSelected = userData.map((n) => n.id);
-      setSelected(newSelected);
-      return;
-    }
-    setSelected([]);
-  };
-
-  const handleClick = (event: React.MouseEvent<unknown>, id: number) => {
-    const selectedIndex = selected.indexOf(id);
-    let newSelected: readonly number[] = [];
-
-    if (selectedIndex === -1) {
-      newSelected = newSelected.concat(selected, id);
-    } else if (selectedIndex === 0) {
-      newSelected = newSelected.concat(selected.slice(1));
-    } else if (selectedIndex === selected.length - 1) {
-      newSelected = newSelected.concat(selected.slice(0, -1));
-    } else if (selectedIndex > 0) {
-      newSelected = newSelected.concat(
-        selected.slice(0, selectedIndex),
-        selected.slice(selectedIndex + 1),
+    } catch (error) {
+      showNotification(
+        'Error de conexión al guardar la configuración de picking control',
+        'error'
       );
     }
-    setSelected(newSelected);
   };
 
-  const handleChangePage = (event: unknown, newPage: number) => {
-    setPage(newPage);
+  // Guardar configuración de packing control
+  const guardarConfiguracionPackingControl = async () => {
+    try {
+      const payload: PackingControlConfigPayload = {
+        moduleKey: puertaPackingControl,
+        controlState: selectedEstadoControlArmado,
+        documentType: selectedDocumentoGenerar,
+        documentPrefix: prefijoDocumentoArmadoControl || undefined,
+        controlledDocumentState: selectedEstadoDocumentoControlado
+      };
+
+      const response = await API.settings.savePackingControlConfig(payload);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        showNotification(
+          response.statusMsg || 'Configuración de packing control guardada exitosamente',
+          'success'
+        );
+      } else {
+        showNotification(
+          response.statusMsg || 'Error al guardar la configuración de packing control',
+          'error'
+        );
+      }
+    } catch (error) {
+      showNotification(
+        'Error de conexión al guardar la configuración de packing control',
+        'error'
+      );
+    }
   };
 
-  const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
+  // Cargar configuración de remitos
+  const cargarConfiguracionRemitos = async () => {
+    try {
+      const response = await API.settings.getRemitoConfig();
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        if (response.data) {
+          setPuertaRemitos(response.data.moduleKey);
+          setPrefijoRemitoTransferencia(response.data.documentPrefix);
+        }
+      }
+    } catch (error) {
+      showNotification('Error al cargar configuración de remitos', 'error');
+    }
   };
 
-  const handleChangeDense = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setDense(event.target.checked);
+  // Guardar configuración de remitos
+  const guardarConfiguracionRemitos = async () => {
+    try {
+      const payload: RemitoConfigPayload = {
+        moduleKey: puertaRemitos,
+        documentPrefix: prefijoRemitoTransferencia
+      };
+
+      const response = await API.settings.saveRemitoConfig(payload);
+
+      if (response.status === 'OK' || response.status === 'SUCCESS') {
+        showNotification(
+          response.statusMsg || 'Configuración de remitos guardada exitosamente',
+          'success'
+        );
+      } else {
+        showNotification(
+          response.statusMsg || 'Error al guardar la configuración de remitos',
+          'error'
+        );
+      }
+    } catch (error) {
+      showNotification(
+        'Error de conexión al guardar la configuración de remitos',
+        'error'
+      );
+    }
   };
+
+
 
   // Función para actualizar depósito de un usuario
-  const handleDepositoChange = async (userId: number, newDepositoCode: string) => {
+  const handleDepositoChange = async (userId: number, newDepositoCode: string, destiny: string = 'deposit') => {
     try {
-      // Actualizar el estado local inmediatamente para UI responsiva
-      setUserData(prevData =>
-        prevData.map(user =>
-          user.id === userId ? { ...user, deposito: newDepositoCode } : user
-        )
-      );
-
       // Hacer POST al API
       const payload = {
         user: userId,
-        destiny: 'deposit' as const,
-        deposit: newDepositoCode // Ahora enviamos el código del depósito
+        destiny: destiny as 'deposit' | 'asignatedDeposit',
+        deposit: newDepositoCode
       };
 
       const response = await API.settings.updateUserDestiny(payload);
@@ -808,24 +837,12 @@ export default function SettingsPage() {
           'success'
         );
       } else {
-        // Revertir el cambio si hay error
-        setUserData(prevData =>
-          prevData.map(user =>
-            user.id === userId ? { ...user, deposito: user.deposito } : user
-          )
-        );
         showNotification(
           response.statusMsg || 'Error al actualizar el depósito',
           'error'
         );
       }
     } catch (error) {
-      // Revertir el cambio si hay error
-      setUserData(prevData =>
-        prevData.map(user =>
-          user.id === userId ? { ...user, deposito: user.deposito } : user
-        )
-      );
       showNotification(
         'Error de conexión al actualizar el depósito',
         'error'
@@ -833,13 +850,9 @@ export default function SettingsPage() {
     }
   };
 
-  // Función para actualizar ubicación de un usuario (solo actualiza el estado local)
+  // Función para actualizar ubicación de un usuario
   const handleUbicacionChange = (userId: number, newUbicacion: string) => {
-    setUserData(prevData =>
-      prevData.map(user =>
-        user.id === userId ? { ...user, ubicacion: newUbicacion } : user
-      )
-    );
+    // Esta función solo actualiza el estado local, la lógica real está en onBlur
   };
 
   // Función para guardar ubicación cuando el usuario termina de escribir
@@ -860,24 +873,12 @@ export default function SettingsPage() {
           'success'
         );
       } else {
-        // Revertir el cambio si hay error
-        setUserData(prevData =>
-          prevData.map(user =>
-            user.id === userId ? { ...user, ubicacion: user.ubicacion } : user
-          )
-        );
         showNotification(
           response.statusMsg || 'Error al actualizar la ubicación',
           'error'
         );
       }
     } catch (error) {
-      // Revertir el cambio si hay error
-      setUserData(prevData =>
-        prevData.map(user =>
-          user.id === userId ? { ...user, ubicacion: user.ubicacion } : user
-        )
-      );
       showNotification(
         'Error de conexión al actualizar la ubicación',
         'error'
@@ -885,37 +886,6 @@ export default function SettingsPage() {
     }
   };
 
-  // Función para manejar la búsqueda
-  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(event.target.value);
-    setPage(0); // Resetear a la primera página cuando se busca
-  };
-
-  // Filtrar datos según el término de búsqueda
-  const filteredData = React.useMemo(() => {
-    if (!searchTerm) return userData;
-    
-    const searchLower = searchTerm.toLowerCase();
-    return userData.filter(user => 
-      user.userId.toLowerCase().includes(searchLower) ||
-      user.apellido.toLowerCase().includes(searchLower) ||
-      user.nombre.toLowerCase().includes(searchLower) ||
-      user.deposito.toLowerCase().includes(searchLower) ||
-      user.ubicacion.toLowerCase().includes(searchLower)
-    );
-  }, [userData, searchTerm]);
-
-  // Evitar salto de layout cuando se llega a la última página con filas vacías
-  const emptyRows =
-    page > 0 ? Math.max(0, (1 + page) * rowsPerPage - filteredData.length) : 0;
-
-  const visibleRows = React.useMemo(
-    () =>
-      [...filteredData]
-        .sort(getComparator(order, orderBy))
-        .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-    [order, orderBy, page, rowsPerPage, filteredData],
-  );
 
   return (
     <AppLayout
@@ -936,133 +906,31 @@ export default function SettingsPage() {
               <Tab label="Ubicaciones" {...a11yProps(0)} />
               <Tab label="Picking" {...a11yProps(1)} />
               <Tab label="Picking Control" {...a11yProps(2)} />
-              <Tab label="Packing" {...a11yProps(3)} />
-              <Tab label="Packing Control" {...a11yProps(4)} />
+              <Tab label="Armado" {...a11yProps(3)} />
+              <Tab label="Armado Control" {...a11yProps(4)} />
               <Tab label="Remitos" {...a11yProps(5)} />
-              <Tab label="Reportes" {...a11yProps(6)} />
-              <Tab label="Test" {...a11yProps(7)} />
+              {/* <Tab label="Reportes" {...a11yProps(6)} /> */}
             </Tabs>
           </Box>
 
           {/* Tab UBICACIONES */}
           <TabPanel value={value} index={0}>
             <div className="space-y-6">
-              <Box sx={{ width: '100%' }}>
-                <Paper sx={{ width: '100%', mb: 2 }}>
-                                     <EnhancedTableToolbar 
-                     searchTerm={searchTerm}
-                     onSearchChange={handleSearchChange}
-                   />
-                  <TableContainer>
-                    <Table
-                      sx={{ minWidth: 750 }}
-                      aria-labelledby="tableTitle"
-                      size={dense ? 'small' : 'medium'}
-                    >
-                      <EnhancedTableHead
-                        order={order}
-                        orderBy={orderBy}
-                        onRequestSort={handleRequestSort}
-                      />
-                                             <TableBody>
-                         {loadingUsuarios ? (
-                           <TableRow>
-                             <TableCell colSpan={5} align="center">
-                               <div className="flex items-center justify-center py-4">
-                                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-                                 <span className="ml-2 text-gray-600">Cargando usuarios...</span>
-                               </div>
-                             </TableCell>
-                           </TableRow>
-                         ) : (
-                           visibleRows.map((row, index) => {
-                             const labelId = `enhanced-table-row-${index}`;
-
-                             return (
-                            <TableRow
-                              hover
-                              key={row.id}
-                              sx={{ cursor: 'pointer' }}
-                            >
-                              <TableCell
-                                component="th"
-                                id={labelId}
-                                scope="row"
-                                padding="normal"
-                              >
-                                {row.userId}
-                              </TableCell>
-                              <TableCell>{row.apellido}</TableCell>
-                              <TableCell>{row.nombre}</TableCell>
-                                                             <TableCell>
-                                 <Select
-                                   value={row.deposito || ''}
-                                   onChange={(e) => handleDepositoChange(row.id, e.target.value)}
-                                   size="small"
-                                   onClick={(e) => e.stopPropagation()}
-                                   sx={{ minWidth: 120 }}
-                                   disabled={loadingDepositos}
-                                   displayEmpty
-                                 >
-                                   <MenuItem value="000">
-                                     Sin depósito definido
-                                   </MenuItem>
-                                   {depositos.map((deposito) => (
-                                     <MenuItem key={deposito.id} value={deposito.id}>
-                                       {deposito.description}
-                                     </MenuItem>
-                                   ))}
-                                 </Select>
-                               </TableCell>
-                                                             <TableCell>
-                                 <TextField
-                                   value={row.ubicacion}
-                                   onChange={(e) => handleUbicacionChange(row.id, e.target.value)}
-                                   onBlur={(e) => handleUbicacionBlur(row.id, e.target.value)}
-                                   onKeyPress={(e) => {
-                                     if (e.key === 'Enter') {
-                                       const target = e.target as HTMLInputElement;
-                                       handleUbicacionBlur(row.id, target.value);
-                                     }
-                                   }}
-                                   size="small"
-                                   onClick={(e) => e.stopPropagation()}
-                                   sx={{ minWidth: 120 }}
-                                 />
-                               </TableCell>
-                             </TableRow>
-                           );
-                         })
-                         )}
-                        {emptyRows > 0 && (
-                          <TableRow
-                            style={{
-                              height: (dense ? 33 : 53) * emptyRows,
-                            }}
-                          >
-                            <TableCell colSpan={5} />
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                                     <TablePagination
-                     rowsPerPageOptions={[5, 10, 25]}
-                     component="div"
-                     count={filteredData.length}
-                     rowsPerPage={rowsPerPage}
-                     page={page}
-                     onPageChange={handleChangePage}
-                     onRowsPerPageChange={handleChangeRowsPerPage}
-                     labelRowsPerPage="Filas por página:"
-                     labelDisplayedRows={({ from, to, count }) =>
-                       `${from}-${to} de ${count !== -1 ? count : `más de ${to}`}`
-                     }
-                   />
-                </Paper>
-
-                             </Box>
-             </div>
+              <UsersTable
+                users={usuariosReales}
+                loading={loadingUsuarios}
+                onUserUpdate={(user, _updates) => {
+                  // TODO: Implementar actualización de usuario
+                  showNotification(`Actualizando usuario ${user.name}`, 'info');
+                }}
+                onRefresh={cargarUsuarios}
+                depositos={depositos}
+                loadingDepositos={loadingDepositos}
+                onDepositoChange={handleDepositoChange}
+                onUbicacionChange={handleUbicacionChange}
+                onUbicacionBlur={handleUbicacionBlur}
+              />
+            </div>
           </TabPanel>
 
           {/* Tab PICKING */}
@@ -1087,6 +955,9 @@ export default function SettingsPage() {
                         max: 99
                       }}
                     />
+                    <div className="text-xs text-gray-600 mt-1">
+                      Número de puerta del panel para el módulo de picking
+                    </div>
                   </div>
                 </div>
 
@@ -1109,6 +980,9 @@ export default function SettingsPage() {
                         }}
                         disabled={!!diasDesdeActual}
                       />
+                      <div className="text-xs text-gray-600 mt-1">
+                        Fecha específica desde la cual buscar documentos
+                      </div>
                     </div>
                     <div className="max-w-xs">
                       <TextField
@@ -1125,6 +999,9 @@ export default function SettingsPage() {
                           max: 365
                         }}
                       />
+                      <div className="text-xs text-gray-600 mt-1">
+                        Cantidad de días hacia atrás desde hoy para buscar documentos
+                      </div>
                     </div>
                   </div>
 
@@ -1143,6 +1020,9 @@ export default function SettingsPage() {
                         }}
                         disabled={!!diasHastaActual}
                       />
+                      <div className="text-xs text-gray-600 mt-1">
+                        Fecha específica hasta la cual buscar documentos
+                      </div>
                     </div>
                     <div className="max-w-xs">
                       <TextField
@@ -1159,123 +1039,227 @@ export default function SettingsPage() {
                           max: 365
                         }}
                       />
+                      <div className="text-xs text-gray-600 mt-1">
+                        Cantidad de días hacia adelante desde hoy para buscar documentos
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-                             {/* Tarjeta: Configuración de Documentos */}
-               <div className="bg-white border border-gray-200 rounded-lg p-4">
-                 <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+              {/* Tarjeta: Configuración de Documentos */}
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Columna Izquierda: Configuración de Documentos */}
+                  <div className="space-y-6">
+                    <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+                    
+                    {/* Checkbox para consolidar documentos listos */}
+                    <div>
+                      <div className="flex items-center space-x-3">
+                        <input
+                          type="checkbox"
+                          id="consolidarDocumentos"
+                          checked={consolidarDocumentos}
+                          onChange={(e) => setConsolidarDocumentos(e.target.checked)}
+                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                        />
+                        <label htmlFor="consolidarDocumentos" className="text-sm font-medium text-gray-700">
+                          Consolidar documentos listos para pickear
+                        </label>
+                      </div>
+                      <div className="text-xs text-gray-600">
+                        Si está activado, los documentos listos para pickear se mostrarán consolidados en lugar de separados
+                      </div>
+                    </div>
 
-                 {/* Input para Prefijo de Pickings */}
-                 <div className="max-w-md mb-4">
-                   <TextField
-                     label="Prefijo de Pickings"
-                     type="text"
-                     value={prefijoPicking}
-                     onChange={(event) => setPrefijoPicking(event.target.value)}
-                     size="small"
-                     fullWidth
-                     placeholder="Ej: PICK"
-                     inputProps={{
-                       maxLength: 10
-                     }}
-                   />
-                 </div>
+                    {/* Input para Prefijo de Pickings */}
+                    <div className="space-y-2">
+                      <TextField
+                        label="Prefijo de Pickings"
+                        type="text"
+                        value={prefijoPicking}
+                        onChange={(event) => setPrefijoPicking(event.target.value)}
+                        size="small"
+                        fullWidth
+                        placeholder="Ej: PICK"
+                        inputProps={{
+                          maxLength: 10
+                        }}
+                      />
+                      <div className="text-xs text-gray-600">
+                        Prefijo de documentos de picking generados
+                      </div>
+                    </div>
 
-                 {/* Select múltiple para tipos de documentos */}
-                 <div className="max-w-md mb-4">
-                   <FormControl fullWidth size="small">
-                     <InputLabel id="tipos-documentos-label">Tipos de Documentos</InputLabel>
-                     <Select
-                       labelId="tipos-documentos-label"
-                       id="tipos-documentos-select"
-                       multiple
-                       value={selectedTiposDocumentos}
-                       onChange={handleTiposDocumentosChange}
-                       input={<OutlinedInput label="Tipos de Documentos" />}
-                       renderValue={(selected) => (
-                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                           {selected.map((value) => {
-                             const tipo = tiposDocumentos.find(t => t.id === value);
-                             return (
-                               <MTSBadge
-                                 key={value}
-                                 variant="primary"
-                                 size="small"
-                                 rounded
-                               >
-                                 {tipo ? `${tipo.letter} - ${capitalizarTexto(tipo.name)}` : value}
-                               </MTSBadge>
-                             );
-                           })}
-                         </Box>
-                       )}
-                       MenuProps={MenuProps}
-                       disabled={loadingTiposDocumentos}
-                     >
-                       {tiposDocumentos.map((tipo) => (
-                         <MenuItem
-                           key={tipo.id}
-                           value={tipo.id}
-                           style={getStyles(tipo.id, selectedTiposDocumentos, theme)}
-                         >
-                           {tipo.letter} - {capitalizarTexto(tipo.name)}
-                         </MenuItem>
-                       ))}
-                     </Select>
-                   </FormControl>
-                   {loadingTiposDocumentos && (
-                     <p className="text-sm text-gray-500 mt-2">Cargando tipos de documentos...</p>
-                   )}
-                 </div>
+                    {/* Select múltiple para tipos de documentos */}
+                    <div className="space-y-2">
+                      <FormControl fullWidth size="small">
+                        <InputLabel id="tipos-documentos-label">Tipos de Documentos</InputLabel>
+                        <Select
+                          labelId="tipos-documentos-label"
+                          id="tipos-documentos-select"
+                          multiple
+                          value={selectedTiposDocumentos}
+                          onChange={handleTiposDocumentosChange}
+                          input={<OutlinedInput label="Tipos de Documentos" />}
+                          renderValue={(selected) => (
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                              {selected.map((value) => {
+                                const tipo = tiposDocumentos.find(t => t.id === value);
+                                return (
+                                  <MTSBadge
+                                    key={value}
+                                    variant="primary"
+                                    size="small"
+                                    rounded
+                                  >
+                                    {tipo ? `${tipo.letter} - ${capitalizarTexto(tipo.name)}` : value}
+                                  </MTSBadge>
+                                );
+                              })}
+                            </Box>
+                          )}
+                          MenuProps={MenuProps}
+                          disabled={loadingTiposDocumentos}
+                        >
+                          {tiposDocumentos.map((tipo) => (
+                            <MenuItem
+                              key={tipo.id}
+                              value={tipo.id}
+                              style={getStyles(tipo.id, selectedTiposDocumentos, theme)}
+                            >
+                              {tipo.letter} - {capitalizarTexto(tipo.name)}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                      <div className="text-xs text-gray-600">
+                        Tipos de documentos que se incluirán en el proceso de picking
+                      </div>
+                      {loadingTiposDocumentos && (
+                        <p className="text-sm text-gray-500">Cargando tipos de documentos...</p>
+                      )}
+                    </div>
 
-                 {/* Select para Estado de Pedido A Preparar */}
-                 <div className="max-w-md mb-4">
-                   <FormControl fullWidth size="small">
-                     <InputLabel id="estado-preparar-label">Estado de Pedido A Preparar</InputLabel>
-                     <Select
-                       labelId="estado-preparar-label"
-                       id="estado-preparar-select"
-                       value={selectedEstadoPreparar}
-                       onChange={handleEstadoPrepararChange}
-                       input={<OutlinedInput label="Estado de Pedido A Preparar" />}
-                       disabled={loadingEstadosDocumentos}
-                     >
-                       {estadosDocumentos.map((estado) => (
-                         <MenuItem key={estado.name} value={estado.name}>
-                           {capitalizarTexto(estado.description || estado.name)}
-                         </MenuItem>
-                       ))}
-                     </Select>
-                   </FormControl>
-                   {loadingEstadosDocumentos && (
-                     <p className="text-sm text-gray-500 mt-2">Cargando estados de documentos...</p>
-                   )}
-                 </div>
+                    {/* Select para Estado de Pedido A Preparar */}
+                    <div className="space-y-2">
+                      <FormControl fullWidth size="small">
+                        <InputLabel id="estado-preparar-label">Estado de Pedido A Preparar</InputLabel>
+                        <Select
+                          labelId="estado-preparar-label"
+                          id="estado-preparar-select"
+                          value={selectedEstadoPreparar}
+                          onChange={handleEstadoPrepararChange}
+                          input={<OutlinedInput label="Estado de Pedido A Preparar" />}
+                          disabled={loadingEstadosDocumentos}
+                        >
+                          {estadosDocumentos.map((estado) => (
+                            <MenuItem key={estado.name} value={estado.name}>
+                              {capitalizarTexto(estado.description || estado.name)}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                      <div className="text-xs text-gray-600">
+                        Estado que tendrán los documentos cuando estén listos para preparar
+                      </div>
+                      {loadingEstadosDocumentos && (
+                        <p className="text-sm text-gray-500">Cargando estados de documentos...</p>
+                      )}
+                    </div>
+                  </div>
 
-                 {/* Select para Estado de Pedido En Picking */}
-                 <div className="max-w-md">
-                   <FormControl fullWidth size="small">
-                     <InputLabel id="estado-picking-label">Estado de Pedido En Picking</InputLabel>
-                     <Select
-                       labelId="estado-picking-label"
-                       id="estado-picking-select"
-                       value={selectedEstadoPicking}
-                       onChange={handleEstadoPickingChange}
-                       input={<OutlinedInput label="Estado de Pedido En Picking" />}
-                       disabled={loadingEstadosDocumentos}
-                     >
-                       {estadosDocumentos.map((estado) => (
-                         <MenuItem key={estado.name} value={estado.name}>
-                           {capitalizarTexto(estado.description || estado.name)}
-                         </MenuItem>
-                       ))}
-                     </Select>
-                   </FormControl>
-                 </div>
-               </div>
+                  {/* Columna Derecha: Prioridad de Pickeo */}
+                  <div className="space-y-6">
+                    <h4 className="font-semibold mb-4">Prioridad de Pickeo</h4>
+
+                    {/* Selector de Zonas */}
+                    <div>
+                      <MTSMultiSelect
+                        options={Array.isArray(zonas) ? zonas.map(zona => ({ value: zona.id, label: `(${zona.id}) ${zona.desc}` })) : []}
+                        value={zonasPrioridadPickeo}
+                        onChange={handleZonasPrioridadPickeoChange}
+                        label="Zonas con Prioridad"
+                        placeholder="Seleccionar zonas..."
+                        size="small"
+                        chipVariant="outlined"
+                        chipColor="primary"
+                        fullWidth={true}
+                        loading={loadingZonas}
+                        noOptionsText={loadingZonas ? "Cargando zonas..." : "No hay zonas disponibles"}
+                      />
+                      <div className="text-xs text-gray-600">
+                        Zonas que tendrán prioridad en el proceso de picking
+                      </div>
+                    </div>
+
+                    {/* Selector de Clientes */}
+                    <div>
+                      <MTSMultiSelect
+                        options={Array.isArray(clientes) ? clientes.map(cliente => ({ value: cliente.id, label: `(${cliente.id}) ${cliente.desc}` })) : []}
+                        value={clientesPrioridadPickeo}
+                        onChange={handleClientesPrioridadPickeoChange}
+                        label="Clientes con Prioridad"
+                        placeholder="Seleccionar clientes..."
+                        size="small"
+                        chipVariant="outlined"
+                        chipColor="secondary"
+                        fullWidth={true}
+                        loading={loadingClientes}
+                        noOptionsText={loadingClientes ? "Cargando clientes..." : "No hay clientes disponibles"}
+                      />
+                      <div className="text-xs text-gray-600">
+                        Clientes que tendrán prioridad en el proceso de picking
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tarjeta: Configuración de Items */}
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <h4 className="font-semibold mb-4">Configuración de Items</h4>
+
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center space-x-3">
+                      <input
+                        type="checkbox"
+                        id="consultarFaltanteSoloDepositoAsignado"
+                        checked={consultarFaltanteSoloDepositoAsignado}
+                        onChange={(e) => setConsultarFaltanteSoloDepositoAsignado(e.target.checked)}
+                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <label htmlFor="consultarFaltanteSoloDepositoAsignado" className="text-sm font-medium text-gray-700">
+                        Consultar Faltante de Stock solo en Depósito Asignado
+                      </label>
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Si está activado, solo se consultará el stock faltante en el depósito específico asignado al usuario
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center space-x-3">
+                      <input
+                        type="checkbox"
+                        id="permitirPickearMasQueIndicada"
+                        checked={permitirPickearMasQueIndicada}
+                        onChange={(e) => setPermitirPickearMasQueIndicada(e.target.checked)}
+                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <label htmlFor="permitirPickearMasQueIndicada" className="text-sm font-medium text-gray-700">
+                        Permitir pickear más que la indicada
+                      </label>
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Si está activado, se permitirá pickear una cantidad mayor a la indicada en el documento
+                    </div>
+                  </div>
+                </div>
+              </div>
+
 
               {/* Botón de guardar sin tarjeta */}
               <div className="flex justify-end">
@@ -1293,36 +1277,78 @@ export default function SettingsPage() {
           {/* Tab PICKING CONTROL */}
           <TabPanel value={value} index={2}>
             <div className="space-y-6">
-              <div className="bg-white border border-gray-200 rounded-lg p-4">
-                {/* Puerta de panel */}
-                <div className="space-y-4 mb-6">
-                  <h4 className="font-semibold text-gray-800">Puerta de Panel</h4>
-                  <div className="max-w-xs">
-                    <TextField
-                      label="Puerta de panel"
-                      type="number"
-                      value={puertaPickingControl || ''}
-                      onChange={handlePuertaPickingControlChange}
-                      size="small"
-                      fullWidth
-                      placeholder="Ej: 2"
-                      inputProps={{
-                        min: 1,
-                        max: 99
-                      }}
-                    />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-white border border-gray-200 rounded-lg p-4">
+                  {/* Puerta de panel */}
+                  <div className="space-y-4 mb-6">
+                    <h4 className="font-semibold text-gray-800">Puerta de Panel</h4>
+                    <div className="max-w-xs">
+                      <TextField
+                        label="Puerta de panel"
+                        type="number"
+                        value={puertaPickingControl || ''}
+                        onChange={handlePuertaPickingControlChange}
+                        size="small"
+                        fullWidth
+                        placeholder="Ej: 2"
+                        inputProps={{
+                          min: 1,
+                          max: 99
+                        }}
+                      />
+                      <div className="text-xs text-gray-600 mt-1">
+                        Número de puerta del panel para el módulo de picking control
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Checkbox para controlar pickings */}
+                  <div className="flex items-center space-x-3">
+                    <input
+                      type="checkbox"
+                      id="controlarPickings"
+                      checked={controlarPickings}
+                      onChange={(e) => setControlarPickings(e.target.checked)}
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="controlarPickings" className="text-sm font-medium text-gray-700">
+                      Controlar Pickings
+                    </label>
+                  </div>
+                  <div className="text-xs text-gray-600 mt-2">
+                    Si está activado, se habilitará el control de cantidad de los pickings realizados
+                  </div>
+
                 </div>
 
-                <h4 className="font-semibold mb-4">Configuración de Picking Control</h4>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Configuración de Control de Picking
-                    </label>
-                    <div className="text-sm text-gray-600">
-                      Configuraciones específicas para el control de picking
-                    </div>
+              </div>
+
+              {/* Tarjeta: Configuración de Estados */}
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+
+                {/* Select para Estado de Control Picking */}
+                <div className="max-w-md">
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="estado-control-picking-label">Estado de Control Picking</InputLabel>
+                    <Select
+                      labelId="estado-control-picking-label"
+                      id="estado-control-picking-select"
+                      value={selectedEstadoControlPicking}
+                      onChange={handleEstadoControlPickingChange}
+                      input={<OutlinedInput label="Estado de Control Picking" />}
+                      disabled={loadingEstadosDocumentos}
+                    >
+                      {estadosDocumentos.map((estado) => (
+                        <MenuItem key={estado.name} value={estado.name}>
+                          {capitalizarTexto(estado.description || estado.name)}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Estado que tendrán los documentos cuando estén siendo controlados
                   </div>
                 </div>
               </div>
@@ -1332,7 +1358,7 @@ export default function SettingsPage() {
                 <MTSButton
                   variant="primary"
                   size="large"
-                  onClick={() => showNotification('Configuración de picking control guardada exitosamente', 'success')}
+                  onClick={guardarConfiguracionPickingControl}
                 >
                   Guardar Configuración
                 </MTSButton>
@@ -1341,13 +1367,14 @@ export default function SettingsPage() {
 
           </TabPanel>
 
-          {/* Tab PACKING */}
+          {/* Tab ARMADO */}
           <TabPanel value={value} index={3}>
             <div className="space-y-6">
-              <div className="bg-white border border-gray-200 rounded-lg p-4">
-                {/* Puerta de panel */}
-                <div className="space-y-4 mb-6">
-                  <h4 className="font-semibold text-gray-800">Puerta de Panel</h4>
+              {/* Fila superior: Puerta de Panel y Fechas */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Tarjeta: Puerta de Panel */}
+                <div className="bg-white border border-gray-200 rounded-lg p-4">
+                  <h4 className="font-semibold mb-4">Puerta de Panel</h4>
                   <div className="max-w-xs">
                     <TextField
                       label="Puerta de panel"
@@ -1356,34 +1383,164 @@ export default function SettingsPage() {
                       onChange={handlePuertaPackingChange}
                       size="small"
                       fullWidth
-                      placeholder="Ej: 2"
+                      placeholder="Ej: 3"
                       inputProps={{
                         min: 1,
                         max: 99
                       }}
                     />
+                    <div className="text-xs text-gray-600 mt-1">
+                      Número de puerta del panel para el módulo de armado
+                    </div>
                   </div>
                 </div>
 
-                <h4 className="font-semibold mb-4">Configuración de Packing</h4>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Configuración de Packing
-                    </label>
-                    <div className="text-sm text-gray-600">
-                      Configuraciones específicas para el packing
+                {/* Tarjeta: Configuración de Fechas de Documentos */}
+                <div className="bg-white border border-gray-200 rounded-lg p-4">
+                  <h4 className="font-semibold mb-4">Configuración de Fechas de Documentos</h4>
+                  <div className="space-y-4">
+                    {/* Fecha Desde */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="max-w-xs">
+                        <TextField
+                          label="Fecha Desde"
+                          type="date"
+                          value={fechaDesdeArmado}
+                          onChange={handleFechaDesdeArmadoChange}
+                          size="small"
+                          fullWidth
+                          InputLabelProps={{
+                            shrink: true,
+                          }}
+                          disabled={!!diasDesdeActualArmado}
+                        />
+                        <div className="text-xs text-gray-600 mt-1">
+                          Fecha específica desde la cual buscar documentos para armado
+                        </div>
+                      </div>
+                      <div className="max-w-xs">
+                        <TextField
+                          label="Cantidad de Días Desde Fecha Actual"
+                          type="number"
+                          value={diasDesdeActualArmado}
+                          onChange={handleDiasDesdeActualArmadoChange}
+                          size="small"
+                          fullWidth
+                          placeholder="Ej: 7"
+                          disabled={!!fechaDesdeArmado}
+                          inputProps={{
+                            min: 0,
+                            max: 365
+                          }}
+                        />
+                        <div className="text-xs text-gray-600 mt-1">
+                          Cantidad de días hacia atrás desde hoy para buscar documentos
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Fecha Hasta */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="max-w-xs">
+                        <TextField
+                          label="Fecha Hasta"
+                          type="date"
+                          value={fechaHastaArmado}
+                          onChange={handleFechaHastaArmadoChange}
+                          size="small"
+                          fullWidth
+                          InputLabelProps={{
+                            shrink: true,
+                          }}
+                          disabled={!!diasHastaActualArmado}
+                        />
+                        <div className="text-xs text-gray-600 mt-1">
+                          Fecha específica hasta la cual buscar documentos para armado
+                        </div>
+                      </div>
+                      <div className="max-w-xs">
+                        <TextField
+                          label="Cantidad de Días Hasta Fecha Actual"
+                          type="number"
+                          value={diasHastaActualArmado}
+                          onChange={handleDiasHastaActualArmadoChange}
+                          size="small"
+                          fullWidth
+                          placeholder="Ej: 0"
+                          disabled={!!fechaHastaArmado}
+                          inputProps={{
+                            min: 0,
+                            max: 365
+                          }}
+                        />
+                        <div className="text-xs text-gray-600 mt-1">
+                          Cantidad de días hacia adelante desde hoy para buscar documentos
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
+              {/* Tarjeta: Configuración de Documentos */}
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+
+                {/* Select para Estado de Armado */}
+                <div className="max-w-md mb-4">
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="estado-armado-label">Estado de Armado</InputLabel>
+                    <Select
+                      labelId="estado-armado-label"
+                      id="estado-armado-select"
+                      value={selectedEstadoArmado}
+                      onChange={handleEstadoArmadoChange}
+                      input={<OutlinedInput label="Estado de Armado" />}
+                      disabled={loadingEstadosDocumentos}
+                    >
+                      {estadosDocumentos.map((estado) => (
+                        <MenuItem key={estado.name} value={estado.name}>
+                          {capitalizarTexto(estado.description || estado.name)}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Estado que tendrán los documentos cuando estén listos para armar
+                  </div>
+                </div>
+
+                {/* Select para Estado en Proceso de Armado */}
+                <div className="max-w-md">
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="estado-proceso-armado-label">Estado en Proceso de Armado</InputLabel>
+                    <Select
+                      labelId="estado-proceso-armado-label"
+                      id="estado-proceso-armado-select"
+                      value={selectedEstadoProcesoArmado}
+                      onChange={handleEstadoProcesoArmadoChange}
+                      input={<OutlinedInput label="Estado en Proceso de Armado" />}
+                      disabled={loadingEstadosDocumentos}
+                    >
+                      {estadosDocumentos.map((estado) => (
+                        <MenuItem key={estado.name} value={estado.name}>
+                          {capitalizarTexto(estado.description || estado.name)}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Estado que tendrán los documentos cuando estén siendo procesados en armado
+                  </div>
+                </div>
+
+              </div>
               {/* Botón de guardar sin tarjeta */}
               <div className="flex justify-end">
                 <MTSButton
                   variant="primary"
                   size="large"
-                  onClick={() => showNotification('Configuración de packing guardada exitosamente', 'success')}
+                  onClick={guardarConfiguracionArmado}
                 >
                   Guardar Configuración
                 </MTSButton>
@@ -1395,10 +1552,11 @@ export default function SettingsPage() {
           {/* Tab PACKING CONTROL */}
           <TabPanel value={value} index={4}>
             <div className="space-y-6">
-              <div className="bg-white border border-gray-200 rounded-lg p-4">
-                {/* Puerta de panel */}
-                <div className="space-y-4 mb-6">
-                  <h4 className="font-semibold text-gray-800">Puerta de Panel</h4>
+              {/* Fila superior: Puerta de Panel y Configuración de Documentos */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Tarjeta: Puerta de Panel */}
+                <div className="bg-white border border-gray-200 rounded-lg p-4">
+                  <h4 className="font-semibold mb-4">Puerta de Panel</h4>
                   <div className="max-w-xs">
                     <TextField
                       label="Puerta de panel"
@@ -1413,19 +1571,112 @@ export default function SettingsPage() {
                         max: 99
                       }}
                     />
+                    <div className="text-xs text-gray-600 mt-1">
+                      Número de puerta del panel para el módulo de armado control
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tarjeta: Configuración de Documentos */}
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+
+                {/* Select para Estado de Control de Armado */}
+                <div className="max-w-md mb-4">
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="estado-control-armado-label">Estado de Control de Armado</InputLabel>
+                    <Select
+                      labelId="estado-control-armado-label"
+                      id="estado-control-armado-select"
+                      value={selectedEstadoControlArmado}
+                      onChange={handleEstadoControlArmadoChange}
+                      input={<OutlinedInput label="Estado de Control de Armado" />}
+                      disabled={loadingEstadosDocumentos}
+                    >
+                      {estadosDocumentos.map((estado) => (
+                        <MenuItem key={estado.name} value={estado.name}>
+                          {capitalizarTexto(estado.description || estado.name)}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Estado que tendrán los documentos cuando estén siendo controlados en armado
                   </div>
                 </div>
 
-                <h4 className="font-semibold mb-4">Configuración de Packing Control</h4>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Configuración de Control de Packing
-                    </label>
-                    <div className="text-sm text-gray-600">
-                      Configuraciones específicas para el control de packing
-                    </div>
+                {/* Input para Prefijo de Documento */}
+                <div className="max-w-md mb-4">
+                  <TextField
+                    label="Prefijo de Documento"
+                    type="text"
+                    value={prefijoDocumentoArmadoControl}
+                    onChange={handlePrefijoDocumentoArmadoControlChange}
+                    size="small"
+                    fullWidth
+                    placeholder="Ej: ARM"
+                    inputProps={{
+                      maxLength: 10
+                    }}
+                  />
+                  <div className="text-xs text-gray-600 mt-1">
+                    Prefijo de documentos de armado control generados
                   </div>
+                </div>
+
+                {/* Select para Documento a Generar */}
+                <div className="max-w-md mb-4">
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="documento-generar-label">Documento a Generar</InputLabel>
+                    <Select
+                      labelId="documento-generar-label"
+                      id="documento-generar-select"
+                      value={selectedDocumentoGenerar}
+                      onChange={handleDocumentoGenerarChange}
+                      input={<OutlinedInput label="Documento a Generar" />}
+                      disabled={loadingTiposDocumentosGenerar}
+                    >
+                      {tiposDocumentosGenerar.map((tipo) => (
+                        <MenuItem key={tipo.id} value={tipo.id}>
+                          {tipo.letter} - {capitalizarTexto(tipo.name)}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Tipo de documento que se generará después del control de armado
+                  </div>
+                  {loadingTiposDocumentosGenerar && (
+                    <p className="text-sm text-gray-500 mt-2">Cargando tipos de documentos a generar...</p>
+                  )}
+                </div>
+
+                {/* Select para Estado de Documento Controlado */}
+                <div className="max-w-md">
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="estado-documento-controlado-label">Estado de Documento Controlado</InputLabel>
+                    <Select
+                      labelId="estado-documento-controlado-label"
+                      id="estado-documento-controlado-select"
+                      value={selectedEstadoDocumentoControlado}
+                      onChange={handleEstadoDocumentoControladoChange}
+                      input={<OutlinedInput label="Estado de Documento Controlado" />}
+                      disabled={loadingEstadosDocumentos}
+                    >
+                      {estadosDocumentos.map((estado) => (
+                        <MenuItem key={estado.name} value={estado.name}>
+                          {capitalizarTexto(estado.description || estado.name)}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Estado que tendrán los documentos después de ser controlados exitosamente
+                  </div>
+                  {loadingEstadosDocumentos && (
+                    <p className="text-sm text-gray-500 mt-2">Cargando estados de documentos...</p>
+                  )}
                 </div>
               </div>
 
@@ -1434,7 +1685,7 @@ export default function SettingsPage() {
                 <MTSButton
                   variant="primary"
                   size="large"
-                  onClick={() => showNotification('Configuración de packing control guardada exitosamente', 'success')}
+                  onClick={guardarConfiguracionPackingControl}
                 >
                   Guardar Configuración
                 </MTSButton>
@@ -1446,10 +1697,11 @@ export default function SettingsPage() {
           {/* Tab REMITOS */}
           <TabPanel value={value} index={5}>
             <div className="space-y-6">
-              <div className="bg-white border border-gray-200 rounded-lg p-4">
-                {/* Puerta de panel */}
-                <div className="space-y-4 mb-6">
-                  <h4 className="font-semibold text-gray-800">Puerta de Panel</h4>
+              {/* Fila superior: Puerta de Panel y Configuración de Documentos */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Tarjeta: Puerta de Panel */}
+                <div className="bg-white border border-gray-200 rounded-lg p-4">
+                  <h4 className="font-semibold mb-4">Puerta de Panel</h4>
                   <div className="max-w-xs">
                     <TextField
                       label="Puerta de panel"
@@ -1464,18 +1716,34 @@ export default function SettingsPage() {
                         max: 99
                       }}
                     />
+                    <div className="text-xs text-gray-600 mt-1">
+                      Número de puerta del panel para el módulo de remitos
+                    </div>
                   </div>
                 </div>
+              </div>
 
-                <h4 className="font-semibold mb-4">Configuración de Remitos</h4>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Configuración de Remitos
-                    </label>
-                    <div className="text-sm text-gray-600">
-                      Configuraciones específicas para remitos
-                    </div>
+              {/* Tarjeta: Configuración de Documentos */}
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <h4 className="font-semibold mb-4">Configuración de Documentos</h4>
+
+                {/* Input para Prefijo de Remito de Transferencia */}
+                <div className="max-w-md">
+                  <TextField
+                    label="Prefijo de Remito de Transferencia"
+                    type="number"
+                    value={prefijoRemitoTransferencia || ''}
+                    onChange={handlePrefijoRemitoTransferenciaChange}
+                    size="small"
+                    fullWidth
+                    placeholder="Ej: 1"
+                    inputProps={{
+                      min: 1,
+                      max: 999
+                    }}
+                  />
+                  <div className="text-xs text-gray-600 mt-1">
+                    Prefijo de documentos de remitos de transferencia
                   </div>
                 </div>
               </div>
@@ -1485,7 +1753,7 @@ export default function SettingsPage() {
                 <MTSButton
                   variant="primary"
                   size="large"
-                  onClick={() => showNotification('Configuración de remitos guardada exitosamente', 'success')}
+                  onClick={guardarConfiguracionRemitos}
                 >
                   Guardar Configuración
                 </MTSButton>
@@ -1545,141 +1813,9 @@ export default function SettingsPage() {
 
           </TabPanel>
 
-                     {/* Tab Test - Nueva interfaz mejorada */}
-           <TabPanel value={value} index={7}>
-             <div className="space-y-6">
-               <div className="bg-white border border-gray-200 rounded-lg p-6">
-                 <h4 className="font-semibold mb-6">Pruebas de API - Endpoints</h4>
-                 
-                 {/* Input y botones de control */}
-                 <div className="flex flex-col sm:flex-row gap-4 mb-6">
-                   <div className="flex-1">
-                                           <TextField
-                        label="Endpoint a probar"
-                        placeholder="Ej: auth/me, picking/data?deposit=001&location=A-01, config/users..."
-                        value={testEndpoint}
-                        onChange={(e) => setTestEndpoint(e.target.value)}
-                        size="small"
-                        fullWidth
-                        disabled={testLoading}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') {
-                            testEndpointCall();
-                          }
-                        }}
-                      />
-                      <p className="text-xs text-gray-500 mt-1">
-                        💡 Puedes agregar parámetros usando formato: endpoint?clave=valor&clave2=valor2
-                      </p>
-                   </div>
-                   <div className="flex gap-2">
-                     <MTSButton
-                       variant="primary"
-                       size="medium"
-                       onClick={testEndpointCall}
-                       disabled={testLoading || !testEndpoint.trim()}
-                     >
-                       {testLoading ? 'Probando...' : 'Probar'}
-                     </MTSButton>
-                     <MTSButton
-                       variant="secondary"
-                       size="medium"
-                       onClick={clearTestResults}
-                       disabled={testLoading}
-                     >
-                       Limpiar
-                     </MTSButton>
-                   </div>
-                 </div>
-
-                                                     {/* Endpoints sugeridos */}
-                  <div className="mb-6">
-                    <h5 className="font-medium text-gray-700 mb-3">Endpoints sugeridos con ejemplos de parámetros:</h5>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {[
-                        { endpoint: 'auth/me', description: 'Datos del usuario' },
-                        { endpoint: 'config/users', description: 'Lista de usuarios' },
-                        { endpoint: 'config/tipos-documentos', description: 'Tipos de documentos' },
-                        { endpoint: 'config/estados-documentos', description: 'Estados de documentos' },
-                        { endpoint: 'config/picking', description: 'Configuración de picking' },
-                        { endpoint: 'config/depositos', description: 'Lista de depósitos' },
-                        { endpoint: 'picking/data', description: 'Datos de picking' },
-                        { endpoint: 'picking/data?deposit=001', description: 'Picking con depósito específico' },
-                        { endpoint: 'picking/data?deposit=001&location=A-01', description: 'Picking con depósito y ubicación' }
-                      ].map((item) => (
-                        <button
-                          key={item.endpoint}
-                          onClick={() => setTestEndpoint(item.endpoint)}
-                          className="text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded-md border transition-colors"
-                          disabled={testLoading}
-                          title={item.description}
-                        >
-                          <div className="font-mono text-blue-600 text-xs">GET</div>
-                          <div className="text-xs">/{item.endpoint}</div>
-                          <div className="text-xs text-gray-500 mt-1">{item.description}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                                   {/* Resultados */}
-                  {(testResult || testError) && (
-                    <div className="border-t pt-6">
-                      <h5 className="font-medium text-gray-700 mb-3">Resultado:</h5>
-                      
-                      {/* Mostrar información de parámetros detectados */}
-                      {testEndpoint.includes('?') && (
-                        <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-4">
-                          <div className="flex items-center">
-                            <MTSIcon name="info" size="small" color="#2563eb" className="mr-2" />
-                            <span className="text-blue-800 font-medium">Parámetros detectados:</span>
-                          </div>
-                          <div className="mt-2">
-                            {(() => {
-                              const [baseEndpoint, queryString] = testEndpoint.split('?');
-                              const params = new URLSearchParams(queryString);
-                              return Array.from(params.entries()).map(([key, value]) => (
-                                <div key={key} className="text-blue-700 text-sm">
-                                  <span className="font-mono">{key}</span>: <span className="font-mono">{value}</span>
-                                </div>
-                              ));
-                            })()}
-                          </div>
-                        </div>
-                      )}
-                     
-                     {testError && (
-                       <div className="bg-red-50 border border-red-200 rounded-md p-4 mb-4">
-                         <div className="flex items-center">
-                           <MTSIcon name="warning" size="small" color="#dc2626" className="mr-2" />
-                           <span className="text-red-800 font-medium">Error:</span>
-                         </div>
-                         <pre className="text-red-700 text-sm mt-2 whitespace-pre-wrap font-mono">
-                           {testError}
-                         </pre>
-                       </div>
-                     )}
-
-                     {testResult && (
-                       <div className="bg-green-50 border border-green-200 rounded-md p-4">
-                         <div className="flex items-center mb-2">
-                           <MTSIcon name="check" size="small" color="#059669" className="mr-2" />
-                           <span className="text-green-800 font-medium">Respuesta exitosa:</span>
-                         </div>
-                         <pre className="text-green-700 text-sm whitespace-pre-wrap font-mono overflow-auto max-h-96">
-                           {JSON.stringify(testResult, null, 2)}
-                         </pre>
-                       </div>
-                     )}
-                   </div>
-                 )}
-               </div>
-             </div>
-           </TabPanel>
-
         </Box>
-      </div>
+      </div >
       <NotificationComponent />
-    </AppLayout>
+    </AppLayout >
   );
 }

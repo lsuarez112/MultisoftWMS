@@ -1,5 +1,4 @@
 import React, { useState, useCallback } from 'react';
-import { TextField, InputAdornment, Button } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
@@ -17,8 +16,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   placeholder,
   onSearch,
   debounceDelay = 500,
-  size = 'small',
-  fullWidth = true
+  size = 'small'
 }) => {
   const [inputValue, setInputValue] = useState('');
   const debouncedValue = useDebouncedValue(inputValue, debounceDelay);
@@ -29,6 +27,14 @@ export const SearchInput: React.FC<SearchInputProps> = ({
       onSearch(inputValue.trim());
     }
   }, [inputValue, onSearch]);
+
+  // Función para manejar Enter
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleManualSearch();
+    }
+  }, [handleManualSearch]);
 
   // Función para manejar búsqueda automática (debounced)
   React.useEffect(() => {
@@ -45,6 +51,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         placeholder={placeholder || label}
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
+        onKeyDown={handleKeyDown}
       />
       <button
         onClick={handleManualSearch}

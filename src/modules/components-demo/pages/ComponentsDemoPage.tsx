@@ -14,7 +14,6 @@ import {
   AppLayout
 } from '@/components';
 import { useTheme } from '@/theme/ThemeContext';
-import LoginButtonTest from '@/components/LoginButtonTest/LoginButtonTest';
 
 export default function ComponentsDemoPage() {
   const { theme } = useTheme();
@@ -150,6 +149,70 @@ export default function ComponentsDemoPage() {
                     placeholder="Campo con error"
                     error={true}
                     helperText="Este es un mensaje de error"
+                    fullWidth
+                  />
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="font-semibold" style={{ color: theme.palette.text.primary }}>Tamaños de Input</h3>
+                  <MTSInput
+                    label="Input Pequeño"
+                    placeholder="Tamaño small"
+                    size="small"
+                    fullWidth
+                  />
+                  <MTSInput
+                    label="Input Mediano (por defecto)"
+                    placeholder="Tamaño medium"
+                    size="medium"
+                    fullWidth
+                  />
+                  <MTSInput
+                    label="Input Grande"
+                    placeholder="Tamaño large"
+                    size="large"
+                    fullWidth
+                  />
+                </div>
+              </div>
+            </MTSCardContent>
+          </MTSCard>
+        </div>
+
+        {/* Inputs con eventos de teclado */}
+        <div className="mb-8">
+          <MTSCard variant="elevated" padding="medium">
+            <MTSCardHeader>
+              <h3 className="text-lg font-semibold">Inputs con Eventos de Teclado</h3>
+            </MTSCardHeader>
+            <MTSCardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <h3 className="font-semibold" style={{ color: theme.palette.text.primary }}>onKeyDown + onBlur</h3>
+                  <MTSInput
+                    label="Validar con Enter"
+                    placeholder="Presiona Enter para validar"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        console.log('Enter presionado!');
+                        alert('Enter presionado - Validando...');
+                      }
+                    }}
+                    onBlur={() => {
+                      console.log('Input perdió el foco');
+                      alert('Input perdió el foco - Validando...');
+                    }}
+                    fullWidth
+                  />
+                  <MTSInput
+                    label="Input Pequeño con eventos"
+                    placeholder="Presiona Enter (small)"
+                    size="small"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        alert('Enter en input pequeño!');
+                      }
+                    }}
                     fullWidth
                   />
                 </div>
@@ -359,7 +422,7 @@ export default function ComponentsDemoPage() {
               <h3 className="text-lg font-semibold">Prueba de Autenticación</h3>
             </MTSCardHeader>
             <MTSCardContent>
-              <LoginButtonTest />
+              <p>Componente de prueba de autenticación removido temporalmente.</p>
             </MTSCardContent>
           </MTSCard>
         </div>

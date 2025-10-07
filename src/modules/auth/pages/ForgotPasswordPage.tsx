@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
   };
 
   const handleBackToLogin = () => {
-    navigate('/login');
+    navigate('/loginPage');
   };
 
   return (

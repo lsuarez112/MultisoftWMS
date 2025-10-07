@@ -18,6 +18,7 @@ interface PickingCardProps {
   variant: 'enPickeo' | 'listos';
   isExpanded?: boolean;
   isSelected?: boolean;
+  hasPriority?: boolean;
   onCardClick?: (item: PickingConsolidado | DocumentConsolidado) => void;
   onCardSelection?: (item: PickingConsolidado | DocumentConsolidado) => void;
   onCardExpansion?: (item: PickingConsolidado | DocumentConsolidado) => void;
@@ -28,6 +29,7 @@ export const PickingCard: React.FC<PickingCardProps> = ({
   variant,
   isExpanded = false,
   isSelected = false,
+  hasPriority = false,
   onCardClick,
   onCardSelection,
   onCardExpansion
@@ -50,6 +52,17 @@ export const PickingCard: React.FC<PickingCardProps> = ({
       return `${item.prefix.toString().padStart(4, '0')}-${item.number.padStart(8, '0')}`;
     } else {
       // Es un DocumentConsolidado
+      if (item.documentos && item.documentos.length > 1) {
+        // Es consolidado - mostrar el ID consolidado
+        return item.consolidatedId;
+      } else if (item.documentos && item.documentos.length === 1) {
+        // Es un documento individual - formatear como letra-prefijo-número
+        const firstDoc = item.documentos[0];
+        const letter = firstDoc.letter || '';
+        const prefix = firstDoc.prefix.padStart(4, '0');
+        const number = firstDoc.number;
+        return letter ? `${letter}-${prefix}-${number}` : `${prefix}-${number}`;
+      }
       return item.consolidatedId;
     }
   };
@@ -59,7 +72,23 @@ export const PickingCard: React.FC<PickingCardProps> = ({
     if ('tipo' in item) {
       return item.tipo;
     }
-    return 'Documento Consolidado';
+    // Verificar si es un documento consolidado o individual
+    if (item.documentos && item.documentos.length > 1) {
+      return 'Documento Consolidado';
+    }
+    return 'Documento';
+  };
+
+  // Función para obtener el color del badge según el tipo
+  const getBadgeVariant = () => {
+    if ('tipo' in item) {
+      return 'primary'; // Para pickings
+    }
+    // Para documentos
+    if (item.documentos && item.documentos.length > 1) {
+      return 'success'; // Documento consolidado
+    }
+    return 'info'; // Documento individual
   };
 
   // Renderizado para tarjeta "En Pickeo"
@@ -69,21 +98,29 @@ export const PickingCard: React.FC<PickingCardProps> = ({
         <MTSCard
           variant="elevated"
           padding="medium"
-          className={`transition-all duration-200 ${isExpanded ? 'ring-2 ring-blue-500' : ''} hover:shadow-lg`}
+          className={`transition-all duration-200 ${
+            isExpanded ? 'ring-2 ring-blue-500' : ''
+          } ${
+            hasPriority 
+              ? 'border-orange-300 bg-orange-50 ring-2 ring-orange-100' 
+              : 'border-gray-200'
+          } hover:shadow-lg`}
         >
           <MTSCardHeader>
             <div className="flex justify-between items-center">
-              <MTSBadge variant="primary" size="small">
-                {getPickingType()}
-              </MTSBadge>
+              <div className="flex items-center gap-2">
+                <MTSBadge variant={getBadgeVariant()} size="small">
+                  {getPickingType()}
+                </MTSBadge>
+                {hasPriority && (
+                  <MTSBadge variant="warning" size="small">
+                    PRIORIDAD
+                  </MTSBadge>
+                )}
+              </div>
               <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
                 {getFormattedId()}
               </h3>
-            </div>
-            <div className="mt-1">
-              <p className="text-sm font-bold" style={{ color: theme.palette.text.primary }}>
-                {item.pedidos}
-              </p>
             </div>
           </MTSCardHeader>
 
@@ -152,21 +189,29 @@ export const PickingCard: React.FC<PickingCardProps> = ({
       <MTSCard
         variant="elevated"
         padding="medium"
-        className={`transition-all duration-200 ${isSelected ? 'ring-2 ring-green-500 bg-green-50' : ''}`}
+        className={`transition-all duration-200 ${
+          isSelected ? 'ring-2 ring-green-500 bg-green-50' : ''
+        } ${
+          hasPriority 
+            ? 'border-orange-300 bg-orange-50 ring-2 ring-orange-100' 
+            : 'border-gray-200'
+        }`}
       >
         <MTSCardHeader>
           <div className="flex justify-between items-center">
-            <MTSBadge variant="success" size="small">
-              {getPickingType()}
-            </MTSBadge>
+            <div className="flex items-center gap-2">
+              <MTSBadge variant={getBadgeVariant()} size="small">
+                {getPickingType()}
+              </MTSBadge>
+              {hasPriority && (
+                <MTSBadge variant="warning" size="small">
+                  PRIORIDAD
+                </MTSBadge>
+              )}
+            </div>
             <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
               {getFormattedId()}
             </h3>
-          </div>
-          <div className="mt-1">
-            <p className="text-sm font-bold" style={{ color: theme.palette.text.primary }}>
-              {item.pedidos}
-            </p>
           </div>
         </MTSCardHeader>
 

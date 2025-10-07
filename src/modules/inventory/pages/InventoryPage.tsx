@@ -6,7 +6,6 @@ export default function InventoryPage() {
     <AppLayout
       title="Inventario"
       subtitle="Control de stock, productos y ubicaciones"
-      showBackButton
     >
       <div className="space-y-6">
         <div className="bg-green-50 border border-green-200 rounded-lg p-4">

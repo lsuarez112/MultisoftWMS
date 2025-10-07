@@ -81,7 +81,6 @@ export class HttpClient {
 
             const data = (text ? JSON.parse(text) : {}) as TResp;
 
-            // Manejo centralizado de sesión
             if ((data as any)?.status === 'UNAUTHENTICATED') {
                 try {
                     localStorage.removeItem('token');
@@ -92,6 +91,10 @@ export class HttpClient {
             }
 
             if (!acceptedStatusCodes.includes(String((data as any)?.status))) {
+                // Log específico para errores de API
+                if ((data as any)?.status === 'ERROR') {
+                    console.error(`API Error @ ${path}:`, (data as any)?.statusMsg ?? 'Unknown error');
+                }
                 throw new Error(`MTS Error @ ${path}: ${(data as any)?.statusMsg ?? 'Unknown status'}`);
             }
 

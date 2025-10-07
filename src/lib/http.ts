@@ -1,11 +1,18 @@
 import { HttpClient } from './httpClient';
 
+// Configuración dinámica según el entorno
+const getBaseURL = () => {
+  // En desarrollo, usar /api (con proxy)
+  // En producción, usar '' (sin /api, rutas relativas)
+  return import.meta.env.DEV ? '/api' : '';
+};
+
 export const http = new HttpClient({
-  baseURL: '/api',
+  baseURL: getBaseURL(),
   acceptedStatusCodes: ['OK', 'SUCCESS'],
   defaultTimeoutMs: 60_000,
   throttleMs: 1000,
-  loginRedirectUrl: '/login',
+  loginRedirectUrl: '/loginPage',
   defaultCredentials: 'include',
   getAuthToken: () => {
     // Intentar obtener token de localStorage primero (remember me)

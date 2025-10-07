@@ -46,6 +46,9 @@ export type MeResponse = {
     sessionLevel: number;
     deposit?: string;
     locations?: string;
+    picking?: {
+      permitirPickearMasQueIndicada?: boolean;
+    };
   };
   [key: string]: any;
 };

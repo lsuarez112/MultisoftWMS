@@ -15,6 +15,7 @@ import { useNotification } from '@/components/ui/MTSNotification';
 import { API } from '@/lib/api';
 import { PickingDataProcessor } from '@/modules/picking/api/picking.api';
 import type { PickingConsolidado, DocumentConsolidado, DocumentItem } from '@/modules/picking/api/picking.api';
+import type { Deposito } from '@/modules/settings/api/settings.api';
 import { PickingCard, PickingCardLoader } from '@/modules/picking/components';
 
 
@@ -31,18 +32,21 @@ export default function PickingPage() {
   const [loadingUser, setLoadingUser] = useState(false);
 
   // Estados para depósitos
-  const [depositos, setDepositos] = useState<any[]>([]);
+  const [depositos, setDepositos] = useState<Deposito[]>([]);
   const [loadingDepositos, setLoadingDepositos] = useState(false);
 
   // Estados para datos de picking
   const [loadingPickingData, setLoadingPickingData] = useState(false);
-  
+
   // Estados para datos reales de picking
   const [pickingsConsolidados, setPickingsConsolidados] = useState<PickingConsolidado[]>([]);
   const [documentsConsolidados, setDocumentsConsolidados] = useState<DocumentConsolidado[]>([]);
-  
+
   // Estado para mantener los datos originales de DocumentItem (necesario para acceder a los IDs de documentos)
   const [documentItemsOriginales, setDocumentItemsOriginales] = useState<DocumentItem[]>([]);
+
+  // Estado para configuración de consolidación de documentos
+  const [consolidateDocuments, setConsolidateDocuments] = useState<boolean>(true);
 
   // Estados para filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
@@ -60,20 +64,27 @@ export default function PickingPage() {
 
   // useEffect #1: Solo cargar usuario
   useEffect(() => {
-    cargarDatosUsuario();
+    loadUserData();
   }, []);
 
   // useEffect #2: Cargar depósitos cuando el usuario esté listo ya que hay que setear el predefinido
   useEffect(() => {
     if (userData && !loadingUser) {
-      cargarDepositos();
+      loadDeposits();
     }
   }, [userData, loadingUser]);
 
-  // useEffect #3: Cargar datos de picking cuando todo esté listo
+  // useEffect #3: Cargar datos de picking cuando se carguen los datos del usuario
   useEffect(() => {
     if (userData && depositos.length > 0 && !loadingUser && !loadingDepositos) {
-      llamarEndpointPickingData();
+      callPickingData();
+    }
+  }, [userData, depositos, loadingUser, loadingDepositos]);
+
+  // useEffect #4: Cargar documentos cuando cambien los filtros
+  useEffect(() => {
+    if (userData && depositos.length > 0 && !loadingUser && !loadingDepositos) {
+      callPickingDocuments();
     }
   }, [userData, depositos, loadingUser, loadingDepositos, filterDeposit, filterLocation]);
 
@@ -85,7 +96,7 @@ export default function PickingPage() {
   }, [userData, depositos, loadingUser, loadingDepositos, filterDeposit, filterLocation]);
 
   // Función para cargar datos del usuario desde /auth/me
-  const cargarDatosUsuario = async () => {
+  const loadUserData = async () => {
     setLoadingUser(true);
     try {
       const response = await API.auth.me();
@@ -117,7 +128,7 @@ export default function PickingPage() {
   };
 
   // Función para cargar depósitos desde /config/depositos
-  const cargarDepositos = async () => {
+  const loadDeposits = async () => {
     setLoadingDepositos(true);
     try {
       const response = await API.settings.getDepositos();
@@ -139,44 +150,25 @@ export default function PickingPage() {
     }
   };
 
-  // Función para llamar al endpoint /picking/data
-  const llamarEndpointPickingData = async () => {
+  // Función para llamar al endpoint /picking/data (independiente de filtros)
+  const callPickingData = async () => {
     setLoadingPickingData(true);
     try {
-      const params: any = {};
-
-      // Agregar parámetros solo si son distintos de blanco
-      if (filterDeposit && filterDeposit.trim() !== '') {
-        params.deposit = filterDeposit;
-      }
-      if (filterLocation && filterLocation.trim() !== '') {
-        params.location = filterLocation;
-      }
-
-      const response = await API.picking.getPickingData(params);
+      // No usar filtros de depósito y ubicación para pickings
+      const response = await API.picking.getPickingData();
 
       // Procesar datos reales usando PickingDataProcessor
       if ((response.status === 'OK' || response.status === 'SUCCESS') && response.data) {
         // Procesar pickings (primera sección)
         if (response.data.pickings && response.data.pickings.length > 0) {
-          const pickingsConsolidadosData = response.data.pickings.map(picking => 
+          const pickingsConsolidadosData = response.data.pickings.map(picking =>
             PickingDataProcessor.procesarPicking(picking)
           );
-          
+
           setPickingsConsolidados(pickingsConsolidadosData);
         }
-       
-        // Procesar documents (segunda sección)
-        if (response.data.documents && response.data.documents.length > 0) {
-          // Guardar los datos originales para acceder a los IDs de documentos
-          setDocumentItemsOriginales(response.data.documents);
-          
-          const documentsConsolidadosData = PickingDataProcessor.agruparDocumentosPorConsolidated(
-            response.data.documents
-          );
-          
-          setDocumentsConsolidados(documentsConsolidadosData);
-        }
+      } else if (response.status === 'ERROR') {
+        console.error('Error en la respuesta de picking:', response.statusMsg);
       }
 
     } catch (error) {
@@ -186,7 +178,50 @@ export default function PickingPage() {
     }
   };
 
+  // Función para cargar documentos listos para pickear
+  const callPickingDocuments = async () => {
+    setLoadingPickingData(true);
+    try {
+      const params: any = {};
 
+      if (filterDeposit) {
+        params.deposit = filterDeposit;
+      }
+
+      if (filterLocation) {
+        params.location = filterLocation;
+      }
+
+      const response = await API.picking.getPickingDocuments(params);
+
+      // Procesar datos reales usando PickingDataProcessor
+      if ((response.status === 'OK' || response.status === 'SUCCESS') && response.data) {
+        // Extraer configuración de consolidación de documentos
+        if (response.config && response.config.consolidateDocuments !== undefined) {
+          setConsolidateDocuments(response.config.consolidateDocuments);
+        }
+
+        // Procesar documents (segunda sección)
+        if (response.data.documents && response.data.documents.length > 0) {
+          // Guardar los datos originales para acceder a los IDs de documentos
+          setDocumentItemsOriginales(response.data.documents);
+
+          const documentsConsolidadosData = PickingDataProcessor.agruparDocumentosPorConsolidated(
+            response.data.documents
+          );
+
+          setDocumentsConsolidados(documentsConsolidadosData);
+        }
+      } else if (response.status === 'ERROR') {
+        console.error('Error en la respuesta de documentos:', response.statusMsg);
+      }
+
+    } catch (error) {
+      showNotification('Error al cargar los documentos de picking', 'error');
+    } finally {
+      setLoadingPickingData(false);
+    }
+  };
 
   // Función para manejar selección de tarjetas en "Listos para Pickear" (múltiple)
   const handleCardSelectionListos = (item: PickingConsolidado | DocumentConsolidado) => {
@@ -198,6 +233,59 @@ export default function PickingPage() {
     );
   };
 
+  // Función para calcular si un picking tiene prioridad
+  const calcularPrioridadPicking = (item: PickingConsolidado): boolean => {
+    if (!item.documentos || item.documentos.length === 0) return false;
+
+    return item.documentos.some((document: any) =>
+      document.items && document.items.some((itemDetail: any) => itemDetail.hasPriority === true)
+    );
+  };
+
+  // Función para calcular si un documento consolidado tiene prioridad
+  const calcularPrioridadDocumento = (item: DocumentConsolidado): boolean => {
+    if (!item.documentos || item.documentos.length === 0) return false;
+
+    return item.documentos.some((document: any) =>
+      document.items && document.items.some((itemDetail: any) => itemDetail.hasPriority === true)
+    );
+  };
+
+  // Función para calcular si un documento individual tiene prioridad
+  const calcularPrioridadDocumentoIndividual = (document: DocumentItem): boolean => {
+    if (!document.items || document.items.length === 0) return false;
+
+    return document.items.some((itemDetail: any) => itemDetail.hasPriority === true);
+  };
+
+  // Función para convertir DocumentItem individual a formato compatible con PickingCard
+  const convertirDocumentoIndividual = (document: DocumentItem): DocumentConsolidado => {
+    return {
+      consolidatedId: document.id,
+      documentos: [document],
+      pedidos: `${document.prefix}-${document.number}`,
+      clientes: document.costCenter.description,
+      zonas: document.zone,
+      depositos: document.branch,
+      ubicaciones: document.items?.map(item => item.location).join(', ') || '',
+      fecha: document.dates?.document || '',
+      totalItems: document.items?.length || 0,
+      estado: document.status,
+      prioridad: document.items?.some(item => item.hasPriority) ? 'Alta' : 'Normal',
+      itemsConsolidados: document.items?.map(item => ({
+        code: item.code,
+        description: item.description,
+        quantity: item.quantity,
+        deposit: document.branch,
+        location: item.location,
+        alternativeCode: item.alternativeCode,
+        brand: item.brand,
+        depositos: [document.branch],
+        ubicaciones: [item.location]
+      })) || []
+    };
+  };
+
   // Función para manejar expansión de tarjetas en "En Pickeo" (única)
   const handleCardExpansionEnPickeo = (item: PickingConsolidado | DocumentConsolidado) => {
     const itemId = 'prefix' in item ? `${item.prefix}-${item.number}` : item.consolidatedId;
@@ -207,9 +295,9 @@ export default function PickingPage() {
   // Función para navegar a la página de items
   const handleCardClick = (item: PickingConsolidado | DocumentConsolidado) => {
     const itemId = 'prefix' in item ? `${item.prefix.toString().padStart(4, '0')}-${item.number.padStart(8, '0')}` : item.consolidatedId;
-    
+
     // Navegar directamente con solo el ID del picking
-    navigate(`/picking/items?picking=${itemId}`);
+    navigate(`/pickingPage/items?picking=${itemId}`);
   };
 
   // Función para procesar múltiples pickings seleccionados
@@ -220,13 +308,13 @@ export default function PickingPage() {
         // Extraer TODOS los IDs reales de los documentos de los consolidados seleccionados
         // Los selectedPickingsListos contienen consolidatedId de DocumentConsolidado
         const pickingRecnos: string[] = [];
-        
+
         selectedPickingsListos.forEach(consolidatedId => {
           // Buscar TODOS los documentos que pertenecen a este consolidado
-          const documentosDelConsolidado = documentItemsOriginales.filter(doc => 
+          const documentosDelConsolidado = documentItemsOriginales.filter(doc =>
             doc.consolidated === consolidatedId
           );
-          
+
           if (documentosDelConsolidado.length > 0) {
             // Agregar todos los IDs de los documentos del consolidado
             documentosDelConsolidado.forEach(doc => {
@@ -248,23 +336,26 @@ export default function PickingPage() {
 
         // Procesar respuesta del endpoint
 
-        if (response.status === 'success' && response.data?.id) {
+        if (response.status === 'OK' && response.data?.prefix && response.data?.number) {
           showNotification(`Se procesaron exitosamente ${selectedPickingsListos.length} picking(s)`, 'success');
           setSelectedPickingsListos([]);
 
-          // Redirigir a la página de items usando el ID del picking procesado
+          // Redirigir a la página de items usando prefix y number del picking procesado
           const params = new URLSearchParams();
-          params.set('picking', String(response.data.id));
-          
+          params.set('picking', `${response.data.prefix}-${response.data.number}`);
+
           if (filterDeposit && filterDeposit.trim() !== '') {
             params.set('deposit', filterDeposit);
           }
-          
+
           if (filterLocation && filterLocation.trim() !== '') {
             params.set('location', filterLocation);
           }
-          
-          navigate(`/picking/items?${params.toString()}`);
+
+          // Mostrar notificación por unos segundos antes de redirigir
+          setTimeout(() => {
+            navigate(`/pickingPage/items?${params.toString()}`);
+          }, 2000); // 2 segundos de delay
         } else {
           showNotification(response.statusMsg || 'Error al procesar los pickings', 'error');
         }
@@ -288,18 +379,16 @@ export default function PickingPage() {
 
 
 
-  // Componente de filtros
+  // Función para limpiar filtros de documentos
+  const handleLimpiarFiltrosDocumentos = () => {
+    setFilterZona('');
+    setFilterPrioridad('');
+    setFilterDeposit('');
+    setFilterLocation('');
+  };
+
+  // Componente de filtros (solo buscador genérico)
   const FiltrosSection = () => {
-    const handleLimpiarFiltros = () => {
-      setSearchTerm('');
-      setFilterZona('');
-      setFilterPrioridad('');
-      setFilterDeposit('');
-      setFilterLocation('');
-    };
-
-    const filtrosActivos = [searchTerm, filterZona, filterPrioridad, filterDeposit, filterLocation].filter(Boolean).length;
-
     return (
       <MTSCard variant="elevated" padding="medium" className="mb-6">
         <MTSCardContent>
@@ -311,38 +400,6 @@ export default function PickingPage() {
                 onSearch={handleSearch}
                 debounceDelay={500}
               />
-            </div>
-
-            {/* Filtros */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              {/* Contador de filtros activos */}
-              {filtrosActivos > 0 && (
-                <MTSBadge variant="primary" size="small" rounded className="mr-2">
-                  {filtrosActivos} filtro{filtrosActivos > 1 ? 's' : ''}
-                </MTSBadge>
-              )}
-
-              {/* Indicador de filtros aplicándose */}
-              {loadingPickingData && (
-                <MTSBadge variant="warning" size="small" rounded className="mr-2">
-                  Aplicando filtros...
-                </MTSBadge>
-              )}
-
-              {/* Dropdown de filtros */}
-              <div className="ml-auto sm:ml-0">
-                               <PickingFilters
-                 onLimpiarFiltros={handleLimpiarFiltros}
-                 filterZona={filterZona}
-                 filterPrioridad={filterPrioridad}
-                 filterDeposit={filterDeposit}
-                 filterLocation={filterLocation}
-                 onFilterZonaChange={setFilterZona}
-                 onFilterPrioridadChange={setFilterPrioridad}
-                 onFilterDepositChange={setFilterDeposit}
-                 onFilterLocationChange={setFilterLocation}
-               />
-              </div>
             </div>
           </div>
         </MTSCardContent>
@@ -379,11 +436,11 @@ export default function PickingPage() {
           <MTSCardHeader>
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
-                Pickings en estado de Pickeo
+                Mis Pickings
               </h2>
-                             <MTSBadge variant="primary" size="small" rounded>
-                 {pickingsConsolidados.length} pickings
-               </MTSBadge>
+              <MTSBadge variant="primary" size="small" rounded>
+                {pickingsConsolidados.length} pickings
+              </MTSBadge>
             </div>
           </MTSCardHeader>
 
@@ -398,37 +455,179 @@ export default function PickingPage() {
                 ))}
               </div>
             ) : (
-                             /* Mostrar datos reales cuando estén disponibles */
-               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
-                 {pickingsConsolidados.map((item) => {
-                   const itemId = `${item.prefix.toString().padStart(4, '0')}-${item.number.padStart(8, '0')}`;
-                   const isExpanded = expandedPickingsEnPickeo === itemId;
-                   
-                   return (
-                     <div key={itemId} className="w-full">
-                       <PickingCard
-                         item={item}
-                         variant="enPickeo"
-                         isExpanded={isExpanded}
-                         onCardClick={handleCardClick}
-                         onCardExpansion={handleCardExpansionEnPickeo}
-                       />
-                     </div>
-                   );
-                 })}
-               </div>
+              /* Mostrar datos reales cuando estén disponibles */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+                {pickingsConsolidados.map((item) => {
+                  const itemId = `${item.prefix.toString().padStart(4, '0')}-${item.number.padStart(8, '0')}`;
+                  const isExpanded = expandedPickingsEnPickeo === itemId;
+                  const hasPriority = calcularPrioridadPicking(item);
+
+                  return (
+                    <div key={itemId} className="w-full">
+                      <PickingCard
+                        item={item}
+                        variant="enPickeo"
+                        isExpanded={isExpanded}
+                        hasPriority={hasPriority}
+                        onCardClick={handleCardClick}
+                        onCardExpansion={handleCardExpansionEnPickeo}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             )}
 
-                         {userData && depositos.length > 0 && pickingsConsolidados.length === 0 && (
-               <div className="text-center py-8">
-                 <p className="text-gray-500">
-                   No se encontraron pickings en estado de pickeo con los filtros aplicados
-                 </p>
-               </div>
-             )}
+            {userData && depositos.length > 0 && pickingsConsolidados.length === 0 && (
+              <div className="text-center py-8">
+                <p className="text-gray-500">
+                  No se encontraron pickings en estado de pickeo con los filtros aplicados
+                </p>
+              </div>
+            )}
           </MTSCardContent>
         </MTSCard>
 
+            {/* Sección: Buscador de Documentos para Pickear */}
+            <MTSCard variant="elevated" padding="large">
+              <MTSCardHeader>
+                <div className="flex justify-between items-center">
+                  <h2 className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
+                    Buscador de Documentos para Pickear
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    {/* Contador de filtros activos */}
+                    {[filterZona, filterPrioridad, filterDeposit, filterLocation].filter(Boolean).length > 0 && (
+                      <MTSBadge variant="primary" size="small" rounded>
+                        {[filterZona, filterPrioridad, filterDeposit, filterLocation].filter(Boolean).length} filtro{[filterZona, filterPrioridad, filterDeposit, filterLocation].filter(Boolean).length > 1 ? 's' : ''}
+                      </MTSBadge>
+                    )}
+
+                    {/* Indicador de filtros aplicándose */}
+                    {loadingPickingData && (
+                      <MTSBadge variant="warning" size="small" rounded>
+                        Aplicando filtros...
+                      </MTSBadge>
+                    )}
+                  </div>
+                </div>
+              </MTSCardHeader>
+              <MTSCardContent>
+                <div className="space-y-4">
+                  {/* Filtros en una fila */}
+                  <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                    {/* Filtro de Depósito */}
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                        Depósito
+                      </label>
+                      <select
+                        value={filterDeposit}
+                        onChange={(e) => setFilterDeposit(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        style={{ 
+                          backgroundColor: theme.palette.background.paper,
+                          color: theme.palette.text.primary,
+                          borderColor: theme.palette.text.secondary
+                        }}
+                      >
+                        <option value="">Todos los depósitos</option>
+                        {depositos.map((deposito) => (
+                          <option key={deposito.id} value={deposito.id}>
+                            {deposito.description}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Filtro de Ubicación */}
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                        Ubicación
+                      </label>
+                      <input
+                        type="text"
+                        value={filterLocation}
+                        onChange={(e) => setFilterLocation(e.target.value)}
+                        placeholder="Filtrar por ubicación..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        style={{ 
+                          backgroundColor: theme.palette.background.paper,
+                          color: theme.palette.text.primary,
+                          borderColor: theme.palette.text.secondary
+                        }}
+                      />
+                    </div>
+
+                    {/* Filtro de Zona */}
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                        Zona
+                      </label>
+                      <select
+                        value={filterZona}
+                        onChange={(e) => setFilterZona(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        style={{ 
+                          backgroundColor: theme.palette.background.paper,
+                          color: theme.palette.text.primary,
+                          borderColor: theme.palette.text.secondary
+                        }}
+                      >
+                        <option value="">Todas las zonas</option>
+                        <option value="Zona Norte">Zona Norte</option>
+                        <option value="Zona Sur">Zona Sur</option>
+                        <option value="Zona Este">Zona Este</option>
+                        <option value="Zona Oeste">Zona Oeste</option>
+                        <option value="Zona Centro">Zona Centro</option>
+                      </select>
+                    </div>
+
+                    {/* Filtro de Prioridad */}
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-sm font-medium mb-2" style={{ color: theme.palette.text.primary }}>
+                        Prioridad
+                      </label>
+                      <select
+                        value={filterPrioridad}
+                        onChange={(e) => setFilterPrioridad(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        style={{ 
+                          backgroundColor: theme.palette.background.paper,
+                          color: theme.palette.text.primary,
+                          borderColor: theme.palette.text.secondary
+                        }}
+                      >
+                        <option value="">Todas las prioridades</option>
+                        <option value="Alta">Alta</option>
+                        <option value="Media">Media</option>
+                        <option value="Baja">Baja</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Botones de acción */}
+                  <div className="flex gap-2 pt-2 border-t" style={{ borderColor: theme.palette.text.secondary }}>
+                    <MTSButton
+                      variant="ghost"
+                      onClick={handleLimpiarFiltrosDocumentos}
+                    >
+                      Limpiar Filtros
+                    </MTSButton>
+                    <MTSButton
+                      variant="primary"
+                      onClick={() => {
+                        // Los filtros se aplican automáticamente al cambiar los valores
+                        // Este botón puede usarse para forzar una recarga si es necesario
+                        callPickingDocuments();
+                      }}
+                    >
+                      Aplicar Filtros
+                    </MTSButton>
+                  </div>
+                </div>
+              </MTSCardContent>
+            </MTSCard>
         {/* Sección: Listos para Pickear */}
         <MTSCard variant="elevated" padding="large">
           <MTSCardHeader>
@@ -436,9 +635,16 @@ export default function PickingPage() {
               <h2 className="text-xl font-bold" style={{ color: theme.palette.text.primary }}>
                 Listos para Pickear
               </h2>
-                             <MTSBadge variant="success" size="small" rounded>
-                 {documentsConsolidados.length} pickings
-               </MTSBadge>
+              <MTSBadge
+                variant={consolidateDocuments ? "success" : "info"}
+                size="small"
+                rounded
+              >
+                {consolidateDocuments
+                  ? `${documentsConsolidados.length} consolidados`
+                  : `${documentItemsOriginales.length} documentos`
+                }
+              </MTSBadge>
             </div>
           </MTSCardHeader>
 
@@ -453,34 +659,63 @@ export default function PickingPage() {
                 ))}
               </div>
             ) : (
-                             /* Mostrar datos reales cuando estén disponibles */
-               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
-                 {documentsConsolidados.map((item) => {
-                   const itemId = item.consolidatedId;
-                   const isSelected = selectedPickingsListos.includes(itemId);
-                   
-                   return (
-                     <div key={itemId} className="w-full">
-                       <PickingCard
-                         item={item}
-                         variant="listos"
-                         isSelected={isSelected}
-                         onCardClick={handleCardClick}
-                         onCardSelection={handleCardSelectionListos}
-                       />
-                     </div>
-                   );
-                 })}
-               </div>
+              /* Mostrar datos reales cuando estén disponibles */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-2">
+                {consolidateDocuments ? (
+                  // Mostrar documentos consolidados
+                  documentsConsolidados.map((item) => {
+                    const itemId = item.consolidatedId;
+                    const isSelected = selectedPickingsListos.includes(itemId);
+                    const hasPriority = calcularPrioridadDocumento(item);
+
+                    return (
+                      <div key={itemId} className="w-full">
+                        <PickingCard
+                          item={item}
+                          variant="listos"
+                          isSelected={isSelected}
+                          hasPriority={hasPriority}
+                          onCardClick={handleCardClick}
+                          onCardSelection={handleCardSelectionListos}
+                        />
+                      </div>
+                    );
+                  })
+                ) : (
+                  // Mostrar documentos individuales
+                  documentItemsOriginales.map((document) => {
+                    const item = convertirDocumentoIndividual(document);
+                    const itemId = item.consolidatedId;
+                    const isSelected = selectedPickingsListos.includes(itemId);
+                    const hasPriority = calcularPrioridadDocumentoIndividual(document);
+
+                    return (
+                      <div key={itemId} className="w-full">
+                        <PickingCard
+                          item={item}
+                          variant="listos"
+                          isSelected={isSelected}
+                          hasPriority={hasPriority}
+                          onCardClick={handleCardClick}
+                          onCardSelection={handleCardSelectionListos}
+                        />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             )}
 
-                         {userData && depositos.length > 0 && documentsConsolidados.length === 0 && (
-               <div className="text-center py-8">
-                 <p className="text-gray-500">
-                   No se encontraron pickings listos con los filtros aplicados
-                 </p>
-               </div>
-             )}
+            {userData && depositos.length > 0 && (
+              (consolidateDocuments && documentsConsolidados.length === 0) ||
+              (!consolidateDocuments && documentItemsOriginales.length === 0)
+            ) && (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">
+                    No se encontraron documentos listos con los filtros aplicados
+                  </p>
+                </div>
+              )}
           </MTSCardContent>
         </MTSCard>
 
