@@ -343,19 +343,80 @@ export default function PickingControlItemsPage() {
 
   return (
     <AppLayout
-      title={`Control de Picking ${prefix}-${number}`}
-      subtitle="Detalle de items del picking de control"
+      title="Control de Picking"
+      subtitle="Verificación y validación de items"
     >
       <div className="space-y-6">
-        {/* Botón de regreso */}
-        <div className="flex justify-start">
-          <button
-            onClick={handleGoBack}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-          >
-            ← Volver al Control
-          </button>
-        </div>
+        {/* Header del Control - REESTILIZADO */}
+        <MTSCard variant="elevated" padding="none">
+          <div className="p-4 sm:p-5 space-y-4">
+            {/* LÍNEA 1: Picking ID + Botón Volver */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <h1 
+                className="text-xl sm:text-2xl font-bold tracking-tight"
+                style={{ color: theme.palette.text.primary }}
+              >
+                Control: {prefix}-{number}
+              </h1>
+              <MTSButton
+                variant="outline"
+                size="small"
+                onClick={handleGoBack}
+                className="self-start sm:self-center"
+              >
+                <MTSIcon name="back" size="small" />
+                Volver al Control
+              </MTSButton>
+            </div>
+
+            {/* LÍNEA 2: Usuario de Picking (si existe) */}
+            {controlData?.pickingUserData && (
+              <div className="space-y-2">
+                <span 
+                  className="text-xs font-medium uppercase tracking-wide"
+                  style={{ color: theme.palette.text.secondary }}
+                >
+                  Usuario que realizó el picking
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <div
+                    className="chip-metadata flex items-center gap-2 px-3 py-2 rounded-full text-sm border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Usuario: ${controlData.pickingUserData.name} ${controlData.pickingUserData.lastName}`}
+                    aria-label={`Usuario: ${controlData.pickingUserData.name} ${controlData.pickingUserData.lastName}`}
+                  >
+                    <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-semibold whitespace-nowrap">
+                      {controlData.pickingUserData.name} {controlData.pickingUserData.lastName}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* LÍNEA 3: Progreso de Items */}
+            <div className="space-y-2 pt-2">
+              <div className="flex justify-between items-center text-sm">
+                <span 
+                  className="font-medium"
+                  style={{ color: theme.palette.text.secondary }}
+                >
+                  Progreso de Control
+                </span>
+                <span 
+                  className="font-bold tabular-nums"
+                  style={{ color: theme.palette.text.primary }}
+                >
+                  {loading ? 'Cargando...' : `${consolidatedItems.length} items`}
+                </span>
+              </div>
+            </div>
+          </div>
+        </MTSCard>
 
         {/* Estado de carga */}
         {loading && (
@@ -375,12 +436,13 @@ export default function PickingControlItemsPage() {
             <div className="text-center">
               <div className="text-6xl mb-4">❌</div>
               <p className="text-lg text-red-600 mb-4">{error}</p>
-              <button
+              <MTSButton
+                variant="primary"
+                size="medium"
                 onClick={handleGoBack}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
                 Volver al Control
-              </button>
+              </MTSButton>
             </div>
           </div>
         )}
@@ -391,119 +453,154 @@ export default function PickingControlItemsPage() {
             {/* Items consolidados */}
             {consolidatedItems.length > 0 && (
               <div className="space-y-4">
-                <h2 className="text-xl font-semibold" style={{ color: theme.palette.text.primary }}>
-                  Items Consolidados ({consolidatedItems.length})
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
+                    Items a Controlar
+                  </h2>
+                  <MTSBadge variant="primary">
+                    {consolidatedItems.length} items
+                  </MTSBadge>
+                </div>
+                <div className="flex flex-col gap-4">
                   {consolidatedItems.map((item, index) => (
-                    <MTSCard key={`${item.code}-${index}`} className="hover:shadow-md transition-shadow">
-                      <MTSCardContent className="p-4">
-                        <div className="space-y-3">
-                          {/* Header del item */}
-                          <div className="space-y-2">
-                            {/* Primera fila: Código y cantidad de repiqueos */}
-                            <div className="flex justify-between items-center">
-                              <h3 className="font-semibold text-lg" style={{ color: theme.palette.text.primary }}>
+                    <MTSCard key={`${item.code}-${index}`} variant="elevated" padding="none" className="hover:shadow-lg transition-shadow">
+                      <div className="p-3 sm:p-4 flex flex-col gap-3">
+                        {/* BLOQUE 1: Header + Código + Badges Estado */}
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline gap-2 mb-1 flex-wrap">
+                              <h3 className="text-base font-semibold" style={{ color: theme.palette.text.primary }}>
                                 {item.code}
                               </h3>
-                              
-                              {/* Información de repiqueo */}
-                              {item.reprocessQuantity > 0 && (
-                                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
-                                  Repickeado {item.reprocessQuantity} vez{item.reprocessQuantity > 1 ? 'es' : ''}
+                              {item.alternativeCode && (
+                                <span className="text-xs" style={{ color: theme.palette.text.secondary }}>
+                                  ({item.alternativeCode})
                                 </span>
                               )}
-                            </div>
-                            
-                            {/* Segunda fila: Descripción del artículo */}
-                            <div>
-                              <p className="text-sm text-gray-600 line-clamp-2">
-                                {item.description}
-                              </p>
-                              {item.alternativeCode && (
-                                <p className="text-xs text-gray-500 mt-1">
-                                  Alt: {item.alternativeCode}
-                                </p>
+                              {item.reprocessQuantity > 0 && (
+                                <MTSBadge variant="warning" size="small">
+                                  Repickeado {item.reprocessQuantity}x
+                                </MTSBadge>
                               )}
                             </div>
+                            <p className="text-sm line-clamp-2" style={{ color: theme.palette.text.secondary }} title={item.description}>
+                              {item.description}
+                            </p>
                           </div>
-
-                          {/* Cantidades totales */}
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="flex items-center justify-between p-2 bg-blue-50 rounded">
-                              <p className="text-lg font-bold text-blue-700">{item.totalRequested}</p>
-                              <p className="text-xs text-blue-600 font-medium">Solicitado</p>
-                            </div>
-                            <div className="flex items-center justify-between p-2 bg-green-50 rounded">
-                              <p className="text-lg font-bold text-green-700">{item.totalPicked}</p>
-                              <p className="text-xs text-green-600 font-medium">Pickeado</p>
-                            </div>
-                          </div>
-
-
-                          {/* Estados de picking y completitud */}
-                          <div className="flex items-center justify-between">
+                          
+                          <div className="flex items-center gap-2 flex-shrink-0">
                             {/* Estado de picking */}
-                            <div>
-                              {item.pickingStatus === 'PICKEANDO' ? (
-                                <MTSBadge variant="warning">PICKEANDO</MTSBadge>
-                              ) : item.pickingStatus === 'CONTROLAR' ? (
-                                <MTSBadge variant="info">CONTROLAR</MTSBadge>
-                              ) : (
-                                <MTSBadge variant="secondary">{item.pickingStatus}</MTSBadge>
-                              )}
-                            </div>
+                            {item.pickingStatus === 'PICKEANDO' ? (
+                              <MTSBadge variant="warning" size="small">PICKEANDO</MTSBadge>
+                            ) : item.pickingStatus === 'CONTROLAR' ? (
+                              <MTSBadge variant="info" size="small">CONTROLAR</MTSBadge>
+                            ) : (
+                              <MTSBadge variant="secondary" size="small">{item.pickingStatus}</MTSBadge>
+                            )}
                             
                             {/* Estado del item */}
-                            <div>
-                              {item.totalPicked === item.totalRequested ? (
-                                <MTSBadge variant="success">Completo</MTSBadge>
-                              ) : item.totalPicked > item.totalRequested ? (
-                                <MTSBadge variant="info">Sobrepickeo</MTSBadge>
-                              ) : item.totalPicked > 0 ? (
-                                <MTSBadge variant="warning">Parcial</MTSBadge>
-                              ) : (
-                                <MTSBadge variant="error">Sin Pickear</MTSBadge>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Observación del picking */}
-                          {item.pickingObs && (
-                            <div className="bg-yellow-50 border border-yellow-200 rounded p-2">
-                              <p className="text-xs text-yellow-700 font-medium mb-1">Observación:</p>
-                              <p className="text-xs text-yellow-800">{item.pickingObs}</p>
-                            </div>
-                          )}
-
-                          {/* Botones de documentos y retorno */}
-                          <div className="border-t pt-3">
-                            <div className="grid grid-cols-2 gap-2">
-                              {/* Botón para ver documentos */}
-                              <button
-                                onClick={() => openDocumentsModal(item.code)}
-                                className="text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors py-2 px-3 border border-blue-200 rounded hover:bg-blue-50 cursor-pointer"
-                              >
-                                Ver Documentos
-                              </button>
-                              
-                              {/* Botón para retornar al pickeo */}
-                              <button
-                                onClick={() => handleReturnToPicking(item.code, item.description)}
-                                disabled={item.pickingStatus !== 'CONTROLAR'}
-                                className={`flex items-center justify-center p-2 border rounded transition-colors ${
-                                  item.pickingStatus === 'CONTROLAR'
-                                    ? 'border-gray-300 hover:bg-gray-50 cursor-pointer'
-                                    : 'border-gray-200 bg-gray-100 cursor-not-allowed opacity-50'
-                                }`}
-                                title={item.pickingStatus === 'CONTROLAR' ? 'Retornar al Pickeo' : 'Solo se pueden retornar items en estado CONTROLAR'}
-                              >
-                                <MTSIcon name="back" size="small" />
-                              </button>
-                            </div>
+                            {item.totalPicked === item.totalRequested ? (
+                              <MTSBadge variant="success" size="small">Completo</MTSBadge>
+                            ) : item.totalPicked > item.totalRequested ? (
+                              <MTSBadge variant="info" size="small">Sobrepickeo</MTSBadge>
+                            ) : item.totalPicked > 0 ? (
+                              <MTSBadge variant="warning" size="small">Parcial</MTSBadge>
+                            ) : (
+                              <MTSBadge variant="error" size="small">Sin Pickear</MTSBadge>
+                            )}
                           </div>
                         </div>
-                      </MTSCardContent>
+
+                        {/* BLOQUE 2: Metadata en chips */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {/* Chip: Solicitado */}
+                          <div 
+                            className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                            style={{
+                              backgroundColor: '#f9fafb',
+                              borderColor: '#e5e7eb',
+                              color: theme.palette.text.primary
+                            }}
+                            title={`Cantidad Solicitada: ${item.totalRequested}`}
+                            aria-label={`Cantidad solicitada: ${item.totalRequested}`}
+                          >
+                            <MTSIcon name="package" size="small" variant="solid" aria-hidden="true" />
+                            <span className="font-medium whitespace-nowrap">
+                              Solic: {item.totalRequested}
+                            </span>
+                          </div>
+
+                          {/* Chip: Pickeado */}
+                          <div 
+                            className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                            style={{
+                              backgroundColor: '#f9fafb',
+                              borderColor: '#e5e7eb',
+                              color: theme.palette.text.primary
+                            }}
+                            title={`Cantidad Pickeada: ${item.totalPicked}`}
+                            aria-label={`Cantidad pickeada: ${item.totalPicked}`}
+                          >
+                            <MTSIcon name="check" size="small" variant="solid" aria-hidden="true" />
+                            <span className="font-medium whitespace-nowrap">
+                              Pick: {item.totalPicked}
+                            </span>
+                          </div>
+
+                          {/* Chip: Ver Documentos */}
+                          <button
+                            onClick={() => openDocumentsModal(item.code)}
+                            className="chip-metadata flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border cursor-pointer transition-all hover:bg-gray-100"
+                            style={{
+                              backgroundColor: '#f9fafb',
+                              borderColor: '#e5e7eb',
+                              color: theme.palette.text.primary
+                            }}
+                            title="Ver documentos asociados"
+                            aria-label="Ver documentos asociados"
+                          >
+                            <MTSIcon name="info" size="small" variant="solid" aria-hidden="true" />
+                            <span className="font-medium whitespace-nowrap">
+                              Ver Docs
+                            </span>
+                          </button>
+
+                          {/* Chip: Retornar al Pickeo */}
+                          <button
+                            onClick={() => handleReturnToPicking(item.code, item.description)}
+                            disabled={item.pickingStatus !== 'CONTROLAR'}
+                            className={`chip-metadata flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border transition-all ${
+                              item.pickingStatus === 'CONTROLAR'
+                                ? 'cursor-pointer hover:bg-gray-100'
+                                : 'cursor-not-allowed opacity-50'
+                            }`}
+                            style={{
+                              backgroundColor: '#f9fafb',
+                              borderColor: '#e5e7eb',
+                              color: theme.palette.text.primary
+                            }}
+                            title={item.pickingStatus === 'CONTROLAR' ? 'Retornar al Pickeo' : 'Solo se pueden retornar items en estado CONTROLAR'}
+                            aria-label={item.pickingStatus === 'CONTROLAR' ? 'Retornar al pickeo' : 'No disponible para retornar'}
+                          >
+                            <MTSIcon name="back" size="small" variant="solid" aria-hidden="true" />
+                            <span className="font-medium whitespace-nowrap">
+                              Retornar
+                            </span>
+                          </button>
+                        </div>
+
+                        {/* Observación del picking (si existe) */}
+                        {item.pickingObs && (
+                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-2.5">
+                            <p className="text-xs font-medium text-yellow-800 mb-1">
+                              💬 Observación:
+                            </p>
+                            <p className="text-xs text-yellow-700">
+                              {item.pickingObs}
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </MTSCard>
                   ))}
                 </div>

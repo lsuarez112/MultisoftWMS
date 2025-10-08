@@ -97,66 +97,124 @@ const ItemModal = React.memo(({
 
   return (
     <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
-      <div className="bg-white rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          {/* Header con fecha y hora */}
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h2 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-                Fecha y Hora de Picking
-              </h2>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                {new Date().toLocaleString('es-ES')}
+      {/* Contenedor de la modal con bordes redondeados y sombra */}
+      <div 
+        className="bg-white rounded-lg w-full max-w-lg flex flex-col shadow-2xl"
+        style={{ 
+          maxHeight: '90vh',
+          scrollbarGutter: 'stable'
+        }}
+      >
+        {/* HEADER FIJO */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 flex-shrink-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-semibold leading-tight" style={{ color: theme.palette.text.primary }}>
+              Fecha y Hora de Picking
+            </h2>
+            <p className="text-xs leading-tight" style={{ color: theme.palette.text.secondary }}>
+              {new Date().toLocaleString('es-ES')}
+            </p>
+          </div>
+          <button
+            onClick={handleCloseModal}
+            className="text-gray-500 hover:text-gray-700 transition-colors p-1 flex-shrink-0 ml-2 cursor-pointer"
+            aria-label="Cerrar modal"
+          >
+            <MTSIcon name="close" size="small" />
+          </button>
+        </div>
+
+        {/* BODY CON SCROLL */}
+        <div 
+          className="flex-1 overflow-y-auto px-4 py-4"
+          style={{ 
+            scrollbarGutter: 'stable'
+          }}
+        >
+          {/* Info del ítem: Código + Descripción */}
+          <div className="mb-4">
+            <div className="flex items-baseline gap-2 mb-2">
+              <h3 className="font-semibold text-base whitespace-nowrap" style={{ color: theme.palette.text.primary }}>
+                {selectedItem.codigo}
+              </h3>
+              <p 
+                className="text-sm truncate flex-1" 
+                style={{ color: theme.palette.text.secondary }}
+                title={selectedItem.descripcion}
+              >
+                {selectedItem.descripcion}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleCloseModal}
-                className="text-gray-500 hover:text-gray-700 transition-colors"
-              >
-                <MTSIcon name="close" size="medium" />
-              </button>
-            </div>
-          </div>
 
-          {/* Información del Item - Panel superior */}
-          <div className="bg-gray-50 rounded-lg mb-6">
-            <div className="space-y-2">
-                <div>
-                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Descripción
-                  </h3>
-                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.descripcion}
-                  </p>
-                </div>
-                
-                <div>
-                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Código
-                  </h3>
-                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.codigo}
-                  </p>
-                </div>
-                
-                <div>
-                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Cantidad a Pickear
-                  </h3>
-                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.cantidad} unidades
-                  </p>
-                </div>
-                
-                <div>
-                  <h3 className="font-medium text-sm" style={{ color: theme.palette.text.secondary }}>
-                    Ubicación
-                  </h3>
-                  <p className="font-bold text-base" style={{ color: theme.palette.text.primary }}>
-                    {selectedItem.ubicacion || 'Sin ubicación'}
-                  </p>
-                </div>
+            {/* Badges tipo chip (mismos que en la card) */}
+            <div className="grid grid-cols-2 gap-2">
+              {/* Chip: Cantidad */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Cantidad a Pickear: ${selectedItem.cantidad}`}
+                aria-label={`Cantidad a pickear: ${selectedItem.cantidad}`}
+              >
+                <MTSIcon name="package" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap">
+                  {selectedItem.cantidad}
+                </span>
+              </div>
+
+              {/* Chip: Ubicación */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Ubicación: ${selectedItem.ubicacion || 'Sin ubicación'}`}
+                aria-label={`Ubicación: ${selectedItem.ubicacion || 'Sin ubicación'}`}
+              >
+                <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate">
+                  {selectedItem.ubicacion || 'N/A'}
+                </span>
+              </div>
+
+              {/* Chip: Depósito */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Depósito: ${selectedItem.deposito}`}
+                aria-label={`Depósito: ${selectedItem.deposito}`}
+              >
+                <MTSIcon name="building" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap">
+                  {selectedItem.deposito}
+                </span>
+              </div>
+
+              {/* Chip: Marca/Lote */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Marca/Lote: ${selectedItem.marca || 'N/A'}`}
+                aria-label={`Marca o lote: ${selectedItem.marca || 'N/A'}`}
+              >
+                <MTSIcon name="tag" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate">
+                  {selectedItem.marca || 'N/A'}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -362,28 +420,31 @@ const ItemModal = React.memo(({
               </p>
             </div>
           )}
-
-          {/* Botones de acción */}
-          <div className="flex justify-end gap-3 mt-6">
-            <MTSButton
-              variant="outline"
-              onClick={handleCloseModal}
-              disabled={validatingLocation || validatingArticle}
-            >
-              Cancelar
-            </MTSButton>
-            <MTSButton
-              variant="primary"
-              onClick={savePickedItem}
-              disabled={!isAcceptEnabled || validatingLocation || validatingArticle}
-            >
-              Aceptar
-            </MTSButton>
-          </div>
         </div>
 
-        {/* Modal de escáner en pantalla completa */}
-        {showScanner && (
+        {/* FOOTER STICKY */}
+        <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-gray-200 flex-shrink-0 bg-white rounded-b-lg">
+          <MTSButton
+            variant="outline"
+            size="small"
+            onClick={handleCloseModal}
+            disabled={validatingLocation || validatingArticle}
+          >
+            Cancelar
+          </MTSButton>
+          <MTSButton
+            variant="primary"
+            size="small"
+            onClick={savePickedItem}
+            disabled={!isAcceptEnabled || validatingLocation || validatingArticle}
+          >
+            Aceptar
+          </MTSButton>
+        </div>
+      </div>
+
+      {/* Modal de escáner en pantalla completa */}
+      {showScanner && (
           <div className="fixed inset-0 z-50 bg-black">
             {/* Botón de cerrar en la esquina superior izquierda */}
             <button
@@ -515,7 +576,6 @@ const ItemModal = React.memo(({
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 });
@@ -1276,10 +1336,6 @@ export default function PickingItemsPage() {
     return sortDirection === 'asc' ? 'chevron-up' : 'chevron-down';
   };
 
-
-
-
-
   // Componente de controles de ordenamiento
   const SortControls = () => (
     <div className="flex flex-wrap gap-2 items-center">
@@ -1315,43 +1371,99 @@ export default function PickingItemsPage() {
 
   return (
     <AppLayout
-      title={
-        <div className="flex items-center justify-between">
-          <span>
-            {pickingId ? `Picking ID: ${pickingId}` : 'Todos los Pickings'}
-          </span>
-          <MTSBadge variant="primary">
-            {orderInfo?.estado || (loading ? 'Cargando...' : 'Sin estado')}
-          </MTSBadge>
-        </div>
-      }
-      subtitle={
-        loading
-          ? 'Cargando items del picking...'
-          : pickingId
-          ? `Items del picking procesado - ${orderInfo?.cliente} - ${orderInfo?.fecha}`
-          : `Todos los pickings y documentos disponibles para procesar - ${orderInfo?.fecha}`
-      }
+      title="Picking"
+      subtitle="Gestión de pedidos y artículos"
     >
       <div className="space-y-6">
-        {/* Información del pedido con barra de progreso */}
-        <MTSCard variant="elevated" padding="medium">
+        {/* Header del Picking - REESTILIZADO */}
+        <MTSCard variant="elevated" padding="none">
           <MTSCardContent>
-            <div className="space-y-4">
-              {/* Barra de progreso */}
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span style={{ color: theme.palette.text.secondary }}>
+            <div className="p-4 sm:p-5 space-y-4">
+              {/* LÍNEA 1: Picking ID + Estado */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <h1 
+                  className="text-xl sm:text-2xl font-bold tracking-tight"
+                  style={{ color: theme.palette.text.primary }}
+                >
+                  {pickingId ? `Picking ID: ${pickingId}` : 'Todos los Pickings'}
+                </h1>
+                <MTSBadge 
+                  variant="primary"
+                  className="self-start sm:self-center"
+                >
+                  {orderInfo?.estado || (loading ? 'Cargando...' : 'Sin estado')}
+                </MTSBadge>
+              </div>
+
+              {/* LÍNEA 2: Clientes asociados */}
+              {orderInfo?.cliente && (
+                <div className="space-y-2">
+                  <span 
+                    className="text-xs font-medium uppercase tracking-wide"
+                    style={{ color: theme.palette.text.secondary }}
+                  >
+                    Clientes asociados
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {/* Badge chip por cliente */}
+                    <div
+                      className="chip-metadata flex items-center gap-2 px-3 py-2 rounded-full text-sm border"
+                      style={{
+                        backgroundColor: '#f9fafb',
+                        borderColor: '#e5e7eb',
+                        color: theme.palette.text.primary
+                      }}
+                      title={`Cliente: ${orderInfo.cliente}`}
+                      aria-label={`Cliente: ${orderInfo.cliente}`}
+                    >
+                      <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold whitespace-nowrap max-w-[200px] truncate">
+                          {orderInfo.cliente}
+                        </span>
+                        {orderInfo.fecha && (
+                          <>
+                            <span className="text-gray-400">•</span>
+                            <span className="text-xs whitespace-nowrap" style={{ color: theme.palette.text.secondary }}>
+                              {orderInfo.fecha}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* LÍNEA 3: Progreso del pedido */}
+              <div className="space-y-2 pt-2">
+                <div className="flex justify-between items-center text-sm">
+                  <span 
+                    className="font-medium"
+                    style={{ color: theme.palette.text.secondary }}
+                  >
                     Progreso del pedido
                   </span>
-                  <span style={{ color: theme.palette.text.primary }}>
+                  <span 
+                    className="font-bold tabular-nums"
+                    style={{ color: theme.palette.text.primary }}
+                  >
                     {loading ? 'Cargando...' : (items.length > 0 && orderInfo?.cantidadTotalSolicitada
                       ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
                       : 0) + '%'}
                   </span>
                 </div>
                 <div
-                  className="w-full bg-gray-200 rounded-full h-3 cursor-help relative group"
+                  className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden"
+                  role="progressbar"
+                  aria-valuenow={loading ? 0 : (items.length > 0 && orderInfo?.cantidadTotalSolicitada
+                    ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
+                    : 0)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`Progreso del pedido: ${loading ? 0 : (items.length > 0 && orderInfo?.cantidadTotalSolicitada
+                    ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
+                    : 0)}%`}
                   title={loading
                     ? 'Cargando datos del picking...'
                     : items.length > 0
@@ -1360,7 +1472,7 @@ export default function PickingItemsPage() {
                   }
                 >
                   <div
-                    className="h-3 rounded-full transition-all duration-500 ease-out"
+                    className="h-full rounded-full transition-all duration-500 ease-out"
                     style={{
                       width: loading ? '0%' : `${items.length > 0 && orderInfo?.cantidadTotalSolicitada
                         ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
@@ -1368,59 +1480,23 @@ export default function PickingItemsPage() {
                       backgroundColor: loading ? theme.palette.background.paper : theme.palette.primary.main
                     }}
                   />
-
-                  {/* Tooltip personalizado */}
-                  <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-sm rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                    <div className="text-center">
-                      <div className="font-medium">Detalles del progreso</div>
-                      <div className="text-xs mt-1">
-                        {loading ? (
-                          <div className="text-center text-gray-300">
-                            Cargando datos...
-                          </div>
-                        ) : items.length > 0 ? (
-                          <>
-                        <div className="flex items-center justify-between">
-                          <span>Unidades piqueadas:</span>
-                          <span className="ml-2 font-medium text-green-400">
-                            {items.reduce((total, item) => total + item.cantidadPicked, 0)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Unidades requeridas:</span>
-                          <span className="ml-2 font-medium text-blue-400">
-                            {items.reduce((total, item) => total + item.cantidad, 0)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between border-t border-gray-600 pt-1 mt-1">
-                          <span>Progreso:</span>
-                          <span className="ml-2 font-medium">
-                            {items.length > 0 && orderInfo?.cantidadTotalSolicitada
-                              ? Math.round((orderInfo.itemsCompletados / orderInfo.cantidadTotalSolicitada) * 100)
-                              : 0}%
-                          </span>
-                        </div>
-                          </>
-                        ) : (
-                          <div className="text-center text-gray-300">
-                            No hay items disponibles
-                        </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800"></div>
-                  </div>
                 </div>
               </div>
-              
-              {/* Información adicional del picking */}
+
+              {/* Ubicación del Picking (si existe) */}
               {orderInfo?.location && (
-                <div className="mt-4 pt-4 border-t border-gray-200">
+                <div className="pt-3 border-t border-gray-200">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium" style={{ color: theme.palette.text.secondary }}>
-                      Ubicación del Picking:
+                      Ubicación del Picking
                     </span>
-                    <span className="text-sm font-bold text-blue-600">
+                    <span 
+                      className="text-sm font-bold px-2 py-1 rounded"
+                      style={{ 
+                        color: theme.palette.primary.main,
+                        backgroundColor: `${theme.palette.primary.main}15`
+                      }}
+                    >
                       {orderInfo.location}
                     </span>
                   </div>

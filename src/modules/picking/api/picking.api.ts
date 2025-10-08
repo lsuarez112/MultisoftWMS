@@ -78,6 +78,7 @@ export interface DocumentItem {
         id: string;
         description: string;
     };
+    hasPriority?: boolean;
     items: DocumentItemDetail[];
 }
 

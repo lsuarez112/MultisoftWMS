@@ -2,13 +2,11 @@ import React, { useState } from 'react';
 import { useTheme } from '@/theme/ThemeContext';
 import {
   MTSCard,
-  MTSCardHeader,
-  MTSCardContent,
-  MTSCardActions,
   MTSButton,
   MTSBadge,
   MTSCheckbox,
-  MTSIcon
+  MTSIcon,
+  IconWithText
 } from '@/components';
 import type { PickingConsolidado, DocumentConsolidado } from '@/modules/picking/api/picking.api';
 import { ItemsDetailModal } from './ItemsDetailModal';
@@ -97,81 +95,121 @@ export const PickingCard: React.FC<PickingCardProps> = ({
       <>
         <MTSCard
           variant="elevated"
-          padding="medium"
+          padding="none"
           className={`transition-all duration-200 ${
             isExpanded ? 'ring-2 ring-blue-500' : ''
           } ${
             hasPriority 
               ? 'border-orange-300 bg-orange-50 ring-2 ring-orange-100' 
               : 'border-gray-200'
-          } hover:shadow-lg`}
+          } hover:shadow-lg cursor-pointer`}
+          onClick={() => onCardClick?.(item)}
         >
-          <MTSCardHeader>
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <MTSBadge variant={getBadgeVariant()} size="small">
+          <div className="p-3 sm:p-4 flex flex-col gap-3">
+            {/* BLOQUE 1: Header + ID */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <MTSBadge variant={getBadgeVariant()} size="small" rounded>
                   {getPickingType()}
                 </MTSBadge>
+                <h3 className="text-base font-semibold" style={{ color: theme.palette.text.primary }}>
+                  {getFormattedId()}
+                </h3>
                 {hasPriority && (
-                  <MTSBadge variant="warning" size="small">
+                  <MTSBadge variant="warning" size="small" rounded>
                     PRIORIDAD
                   </MTSBadge>
                 )}
               </div>
-              <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-                {getFormattedId()}
-              </h3>
+              {item.itemsConsolidados && item.itemsConsolidados.length > 0 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenItemsModal();
+                  }}
+                  className="p-1 hover:bg-gray-100 rounded transition-colors cursor-pointer flex-shrink-0"
+                  title="Ver items"
+                  aria-label="Ver items del picking"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" style={{ color: theme.palette.text.secondary }}>
+                    <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+                    <path fillRule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              )}
             </div>
-          </MTSCardHeader>
 
-          <MTSCardContent>
-            <div className="space-y-1">
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Clientes:</strong> {item.clientes}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Zonas:</strong> {item.zonas}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Depósitos:</strong> {item.depositos}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Ubicaciones:</strong> {item.ubicaciones}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Fecha:</strong> {item.fecha}
-              </p>
-              <div className="flex items-center justify-between">
-                <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                  <strong>Total Items:</strong> {item.totalItems}
-                </p>
-                {item.itemsConsolidados && item.itemsConsolidados.length > 0 && (
-                  <button
-                    onClick={handleOpenItemsModal}
-                    className="p-1 rounded-full hover:bg-gray-100 transition-colors"
-                    title="Ver detalle de items"
-                    style={{ color: theme.palette.primary.main }}
-                  >
-                    <MTSIcon name="info" size="small" />
-                  </button>
-                )}
-              </div>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Estado:</strong> {item.estado}
-              </p>
+            {/* BLOQUE 2: Metadata en chips */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {/* Chip: Cliente */}
+          <div 
+            className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+            style={{
+              backgroundColor: '#f9fafb',
+              borderColor: '#e5e7eb',
+              color: theme.palette.text.primary
+            }}
+            title={`Cliente: ${item.clientes}`}
+            aria-label={`Cliente: ${item.clientes}`}
+          >
+            <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+            <span className="font-medium whitespace-nowrap truncate max-w-[120px]">
+              {item.clientes}
+            </span>
+          </div>
+
+          {/* Chip: Zona */}
+          <div 
+            className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+            style={{
+              backgroundColor: '#f9fafb',
+              borderColor: '#e5e7eb',
+              color: theme.palette.text.primary
+            }}
+            title={`Zona: ${item.zonas}`}
+            aria-label={`Zona: ${item.zonas}`}
+          >
+            <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+            <span className="font-medium whitespace-nowrap truncate max-w-[100px]">
+              {item.zonas}
+            </span>
+          </div>
+
+          {/* Chip: Items */}
+          <div 
+            className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+            style={{
+              backgroundColor: '#f9fafb',
+              borderColor: '#e5e7eb',
+              color: theme.palette.text.primary
+            }}
+            title={`Items: ${item.totalItems}`}
+            aria-label={`Items: ${item.totalItems}`}
+          >
+            <MTSIcon name="package" size="small" variant="solid" aria-hidden="true" />
+            <span className="font-medium whitespace-nowrap">
+              {item.totalItems} items
+            </span>
+          </div>
+
+          {/* Chip: Fecha */}
+          <div 
+            className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+            style={{
+              backgroundColor: '#f9fafb',
+              borderColor: '#e5e7eb',
+              color: theme.palette.text.primary
+            }}
+            title={`Fecha: ${item.fecha}`}
+            aria-label={`Fecha: ${item.fecha}`}
+          >
+            <MTSIcon name="calendar" size="small" variant="solid" aria-hidden="true" />
+            <span className="font-medium whitespace-nowrap">
+              {item.fecha}
+            </span>
+          </div>
             </div>
-          </MTSCardContent>
-
-          <MTSCardActions>
-            <MTSButton
-              variant="ghost"
-              size="small"
-              onClick={() => onCardClick?.(item)}
-              fullWidth
-            >
-              Ver Detalles
-            </MTSButton>
-          </MTSCardActions>
+          </div>
         </MTSCard>
 
         <ItemsDetailModal
@@ -184,11 +222,12 @@ export const PickingCard: React.FC<PickingCardProps> = ({
   }
 
   // Renderizado para tarjeta "Listos para Pickear"
+  // NOTA: Esta variante ya no se usa, se usan DocumentConsolidatedCard y DocumentIndividualCard
   return (
     <>
       <MTSCard
         variant="elevated"
-        padding="medium"
+        padding="none"
         className={`transition-all duration-200 ${
           isSelected ? 'ring-2 ring-green-500 bg-green-50' : ''
         } ${
@@ -197,72 +236,115 @@ export const PickingCard: React.FC<PickingCardProps> = ({
             : 'border-gray-200'
         }`}
       >
-        <MTSCardHeader>
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-2">
-              <MTSBadge variant={getBadgeVariant()} size="small">
+        <div className="p-3 sm:p-4 flex flex-col gap-3">
+          {/* BLOQUE 1: Header + ID */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <MTSCheckbox
+                checked={isSelected}
+                onChange={() => onCardSelection?.(item)}
+              />
+              <MTSBadge variant={getBadgeVariant()} size="small" rounded>
                 {getPickingType()}
               </MTSBadge>
+              <h3 className="text-base font-semibold" style={{ color: theme.palette.text.primary }}>
+                {getFormattedId()}
+              </h3>
               {hasPriority && (
-                <MTSBadge variant="warning" size="small">
+                <MTSBadge variant="warning" size="small" rounded>
                   PRIORIDAD
                 </MTSBadge>
               )}
             </div>
-            <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-              {getFormattedId()}
-            </h3>
+            {item.itemsConsolidados && item.itemsConsolidados.length > 0 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenItemsModal();
+                }}
+                className="p-1 hover:bg-gray-100 rounded transition-colors cursor-pointer flex-shrink-0"
+                title="Ver items"
+                aria-label="Ver items del documento"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" style={{ color: theme.palette.text.secondary }}>
+                  <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+                  <path fillRule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clipRule="evenodd" />
+                </svg>
+              </button>
+            )}
           </div>
-        </MTSCardHeader>
 
-        <MTSCardContent>
-          <div className="space-y-1">
-            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-              <strong>Clientes:</strong> {item.clientes}
-            </p>
-            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-              <strong>Zonas:</strong> {item.zonas}
-            </p>
-            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-              <strong>Depósitos:</strong> {item.depositos}
-            </p>
-            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-              <strong>Ubicaciones:</strong> {item.ubicaciones}
-            </p>
-            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-              <strong>Fecha:</strong> {item.fecha}
-            </p>
-            <div className="flex items-center justify-between">
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Total Items:</strong> {item.totalItems}
-              </p>
-                             {item.itemsConsolidados && item.itemsConsolidados.length > 0 && (
-                <button
-                  onClick={handleOpenItemsModal}
-                  className="p-1 rounded-full hover:bg-gray-100 transition-colors"
-                  title="Ver detalle de items"
-                  style={{ color: theme.palette.primary.main }}
-                >
-                  <MTSIcon name="info" size="small" />
-                </button>
-              )}
+          {/* BLOQUE 2: Metadata en chips */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Chip: Cliente */}
+            <div 
+              className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+              style={{
+                backgroundColor: '#f9fafb',
+                borderColor: '#e5e7eb',
+                color: theme.palette.text.primary
+              }}
+              title={`Cliente: ${item.clientes}`}
+              aria-label={`Cliente: ${item.clientes}`}
+            >
+              <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+              <span className="font-medium whitespace-nowrap truncate max-w-[120px]">
+                {item.clientes}
+              </span>
             </div>
-            <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-              <strong>Estado:</strong> {item.estado}
-            </p>
-          </div>
-        </MTSCardContent>
 
-        <MTSCardActions>
-          <div className="flex justify-center w-full">
-            <MTSCheckbox
-              checked={isSelected}
-              onChange={() => onCardSelection?.(item)}
-              label="Seleccionar para procesar"
-              className="justify-center text-sm"
-            />
+            {/* Chip: Zona */}
+            <div 
+              className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+              style={{
+                backgroundColor: '#f9fafb',
+                borderColor: '#e5e7eb',
+                color: theme.palette.text.primary
+              }}
+              title={`Zona: ${item.zonas}`}
+              aria-label={`Zona: ${item.zonas}`}
+            >
+              <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+              <span className="font-medium whitespace-nowrap truncate max-w-[100px]">
+                {item.zonas}
+              </span>
+            </div>
+
+            {/* Chip: Items */}
+            <div 
+              className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+              style={{
+                backgroundColor: '#f9fafb',
+                borderColor: '#e5e7eb',
+                color: theme.palette.text.primary
+              }}
+              title={`Items: ${item.totalItems}`}
+              aria-label={`Items: ${item.totalItems}`}
+            >
+              <MTSIcon name="package" size="small" variant="solid" aria-hidden="true" />
+              <span className="font-medium whitespace-nowrap">
+                {item.totalItems} items
+              </span>
+            </div>
+
+            {/* Chip: Fecha */}
+            <div 
+              className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+              style={{
+                backgroundColor: '#f9fafb',
+                borderColor: '#e5e7eb',
+                color: theme.palette.text.primary
+              }}
+              title={`Fecha: ${item.fecha}`}
+              aria-label={`Fecha: ${item.fecha}`}
+            >
+              <MTSIcon name="calendar" size="small" variant="solid" aria-hidden="true" />
+              <span className="font-medium whitespace-nowrap">
+                {item.fecha}
+              </span>
+            </div>
           </div>
-        </MTSCardActions>
+        </div>
       </MTSCard>
 
       <ItemsDetailModal

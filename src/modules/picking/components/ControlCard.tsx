@@ -2,11 +2,8 @@ import React from 'react';
 import { useTheme } from '@/theme/ThemeContext';
 import {
   MTSCard,
-  MTSCardHeader,
-  MTSCardContent,
-  MTSCardActions,
-  MTSButton,
-  MTSBadge
+  MTSBadge,
+  MTSIcon
 } from '@/components';
 import type { PickingControlItem, PickingControlDocumentItem } from '@/modules/picking/api/picking-control.api';
 
@@ -53,66 +50,167 @@ export const ControlCard: React.FC<ControlCardProps> = ({
     return 'pickingUserData' in item ? 'Picking' : 'Documento';
   };
 
+  const isPicking = 'pickingUserData' in item;
+
   return (
     <MTSCard
       variant="elevated"
-      padding="medium"
-      className="transition-all duration-200 hover:shadow-lg"
+      padding="none"
+      className="transition-all duration-200 hover:shadow-lg cursor-pointer"
+      onClick={() => onCardClick?.(item)}
     >
-      <MTSCardHeader>
-        <div className="flex justify-between items-center">
-          <MTSBadge variant="primary" size="small">
-            {getItemType()}
-          </MTSBadge>
-          <h3 className="text-lg font-bold" style={{ color: theme.palette.text.primary }}>
-            {getFormattedId()}
-          </h3>
+      <div className="p-3 sm:p-4 flex flex-col gap-3">
+        {/* BLOQUE 1: Header + ID */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <MTSBadge variant="primary" size="small">
+              {getItemType()}
+            </MTSBadge>
+            <h3 className="text-base font-semibold truncate" style={{ color: theme.palette.text.primary }}>
+              {getFormattedId()}
+            </h3>
+          </div>
+          <button
+            className="p-1.5 hover:bg-gray-100 rounded-full transition-colors flex-shrink-0"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCardClick?.(item);
+            }}
+            aria-label="Ver detalles"
+            title="Ver detalles"
+          >
+            <MTSIcon name="chevron-right" size="small" aria-hidden="true" />
+          </button>
         </div>
-      </MTSCardHeader>
 
-      <MTSCardContent>
-        <div className="space-y-2">
-          {getItemType() === 'Picking' ? (
+        {/* BLOQUE 2: Metadata en chips */}
+        <div className="grid grid-cols-2 gap-2">
+          {isPicking ? (
             <>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Usuario Pickeo:</strong> {getUserFullName()}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Fecha Pickeo:</strong> {formatDateTime((item as PickingControlItem).pickingDate, (item as PickingControlItem).pickingTime)}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Fecha Fin Pickeo:</strong> {formatDateTime((item as PickingControlItem).pickingEndDate, (item as PickingControlItem).pickingEndTime)}
-              </p>
+              {/* Chip: Usuario */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border col-span-2"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Usuario: ${getUserFullName()}`}
+                aria-label={`Usuario: ${getUserFullName()}`}
+              >
+                <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate">
+                  {getUserFullName()}
+                </span>
+              </div>
+
+              {/* Chip: Fecha Inicio */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Inicio: ${formatDateTime((item as PickingControlItem).pickingDate, (item as PickingControlItem).pickingTime)}`}
+                aria-label={`Fecha inicio: ${formatDateTime((item as PickingControlItem).pickingDate, (item as PickingControlItem).pickingTime)}`}
+              >
+                <MTSIcon name="calendar" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate text-[10px]">
+                  {formatDateTime((item as PickingControlItem).pickingDate, (item as PickingControlItem).pickingTime)}
+                </span>
+              </div>
+
+              {/* Chip: Fecha Fin */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Fin: ${formatDateTime((item as PickingControlItem).pickingEndDate, (item as PickingControlItem).pickingEndTime)}`}
+                aria-label={`Fecha fin: ${formatDateTime((item as PickingControlItem).pickingEndDate, (item as PickingControlItem).pickingEndTime)}`}
+              >
+                <MTSIcon name="check" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate text-[10px]">
+                  {formatDateTime((item as PickingControlItem).pickingEndDate, (item as PickingControlItem).pickingEndTime)}
+                </span>
+              </div>
             </>
           ) : (
             <>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Tipo:</strong> {(item as PickingControlDocumentItem).docType}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Zona:</strong> {(item as PickingControlDocumentItem).zone}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Estado:</strong> {(item as PickingControlDocumentItem).status}
-              </p>
-              <p className="text-sm" style={{ color: theme.palette.text.secondary }}>
-                <strong>Items:</strong> {(item as PickingControlDocumentItem).items?.length || 0}
-              </p>
+              {/* Chip: Tipo */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Tipo: ${(item as PickingControlDocumentItem).docType}`}
+                aria-label={`Tipo: ${(item as PickingControlDocumentItem).docType}`}
+              >
+                <MTSIcon name="info" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate">
+                  {(item as PickingControlDocumentItem).docType}
+                </span>
+              </div>
+
+              {/* Chip: Zona */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Zona: ${(item as PickingControlDocumentItem).zone}`}
+                aria-label={`Zona: ${(item as PickingControlDocumentItem).zone}`}
+              >
+                <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate">
+                  {(item as PickingControlDocumentItem).zone}
+                </span>
+              </div>
+
+              {/* Chip: Estado */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Estado: ${(item as PickingControlDocumentItem).status}`}
+                aria-label={`Estado: ${(item as PickingControlDocumentItem).status}`}
+              >
+                <MTSIcon name="check" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap truncate">
+                  {(item as PickingControlDocumentItem).status}
+                </span>
+              </div>
+
+              {/* Chip: Items */}
+              <div 
+                className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                style={{
+                  backgroundColor: '#f9fafb',
+                  borderColor: '#e5e7eb',
+                  color: theme.palette.text.primary
+                }}
+                title={`Items: ${(item as PickingControlDocumentItem).items?.length || 0}`}
+                aria-label={`Cantidad de items: ${(item as PickingControlDocumentItem).items?.length || 0}`}
+              >
+                <MTSIcon name="package" size="small" variant="solid" aria-hidden="true" />
+                <span className="font-medium whitespace-nowrap">
+                  {(item as PickingControlDocumentItem).items?.length || 0}
+                </span>
+              </div>
             </>
           )}
         </div>
-      </MTSCardContent>
-
-      <MTSCardActions>
-        <MTSButton
-          variant="ghost"
-          size="small"
-          onClick={() => onCardClick?.(item)}
-          fullWidth
-        >
-          Ver Detalles
-        </MTSButton>
-      </MTSCardActions>
+      </div>
     </MTSCard>
   );
 };

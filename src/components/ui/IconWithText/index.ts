@@ -1,0 +1,2 @@
+export { IconWithText } from './IconWithText';
+

@@ -10,6 +10,7 @@ export { ThemeSelector } from './ui/ThemeSelector';
 export { MTSDropdown } from './ui/MTSDropdown';
 export { MTSScanner } from './ui/MTSScanner';
 export { MTSMultiSelect } from './ui/MTSMultiSelect';
+export { IconWithText } from './ui/IconWithText';
 export { SearchInput } from './SearchInput';
 export { Dropdown } from './Dropdown';
 export { PickingFilters } from './PickingFilters';

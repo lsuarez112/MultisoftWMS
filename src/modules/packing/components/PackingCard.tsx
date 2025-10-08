@@ -1,5 +1,6 @@
 import React from 'react';
-import { MTSCard, MTSCardContent, MTSButton, MTSBadge, MTSIcon } from '@/components';
+import { useTheme } from '@/theme/ThemeContext';
+import { MTSCard, MTSBadge, MTSIcon } from '@/components';
 import type { PackingDocument, PackingClient } from '../api/packing.api';
 
 interface PackingCardProps {
@@ -13,72 +14,94 @@ export const PackingCard: React.FC<PackingCardProps> = ({
     viewMode,
     onViewDetails
 }) => {
+    const { theme } = useTheme();
+    const document = item as PackingDocument;
 
     return (
-        <MTSCard className="hover:shadow-md transition-shadow h-full">
-            <MTSCardContent className="p-4 h-full flex flex-col">
-                {/* Contenido principal - Número del documento */}
-                <div>
-                    <h3 className="font-bold text-xl text-blue-800">
-                        {viewMode === 'documentos'
-                            ? `${(item as PackingDocument).letter || ''}-${((item as PackingDocument).prefix || '').padStart(4, '0')}-${(item as PackingDocument).number || ''}`
-                            : (item as PackingClient).description
-                        }
-                    </h3>
+        <MTSCard 
+            variant="elevated" 
+            padding="none" 
+            className="hover:shadow-lg transition-shadow cursor-pointer"
+            onClick={() => onViewDetails(item)}
+        >
+            <div className="p-3 sm:p-4 flex flex-col gap-3">
+                {/* BLOQUE 1: Header + ID + Badge Estado */}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <MTSBadge variant="primary" size="small">
+                            Packing
+                        </MTSBadge>
+                        <h3 className="text-base font-semibold truncate" style={{ color: theme.palette.text.primary }}>
+                            {`${document.letter || ''}-${(document.prefix || '').padStart(4, '0')}-${document.number || ''}`}
+                        </h3>
+                    </div>
+                    <button
+                        className="p-1.5 hover:bg-gray-100 rounded-full transition-colors flex-shrink-0"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onViewDetails(item);
+                        }}
+                        aria-label="Ver detalles"
+                        title="Ver detalles"
+                    >
+                        <MTSIcon name="chevron-right" size="small" aria-hidden="true" />
+                    </button>
                 </div>
 
-                {/* Contenido del cliente - Con grow para ocupar espacio disponible */}
-                <div className="flex-1 space-y-3">
-                    {/* Nombre de empresa - Secundario */}
-                    <div>
-                        {viewMode === 'documentos' ? (
-                            <div className="flex items-center gap-2">
-                                {(item as PackingDocument).client && (
-                                    <MTSBadge variant="primary" size="small">
-                                        {(item as PackingDocument).client.id}
-                                    </MTSBadge>
-                                )}
-                                <p className="text-sm text-gray-800">
-                                    {(item as PackingDocument).client?.description || 'Sin cliente'}
-                                </p>
-                            </div>
-                        ) : (
-                            <p className="text-sm text-gray-600">
-                                ID: {(item as PackingClient).id}
-                            </p>
-                        )}
+                {/* BLOQUE 2: Metadata en chips */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {/* Chip: Cliente */}
+                    <div 
+                        className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border col-span-2"
+                        style={{
+                            backgroundColor: '#f9fafb',
+                            borderColor: '#e5e7eb',
+                            color: theme.palette.text.primary
+                        }}
+                        title={`Cliente: ${document.client?.description || 'Sin cliente'}`}
+                        aria-label={`Cliente: ${document.client?.description || 'Sin cliente'}`}
+                    >
+                        <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap truncate">
+                            {document.client?.description || 'Sin cliente'}
+                        </span>
                     </div>
 
-                    {/* Items y Fecha - Dos columnas */}
-                    {viewMode === 'documentos' && (
-                        <div className="grid grid-cols-2 gap-4 text-xs text-gray-500">
-                            <div>
-                                <span className="font-medium">Items:</span>
-                                <p className="mt-1">{(item as PackingDocument).items?.length || 0}</p>
-                            </div>
-                            <div>
-                                <span className="font-medium">Fecha:</span>
-                                <p className="mt-1">
-                                    {(item as PackingDocument).dates?.document || ''} {(item as PackingDocument).dates?.time || ''}
-                                </p>
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Botón para abrir detalles - Siempre en la parte inferior */}
-                <div className="pt-2">
-                    <MTSButton
-                        variant="secondary"
-                        size="small"
-                        fullWidth
-                        onClick={() => onViewDetails(item)}
+                    {/* Chip: Items */}
+                    <div 
+                        className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                        style={{
+                            backgroundColor: '#f9fafb',
+                            borderColor: '#e5e7eb',
+                            color: theme.palette.text.primary
+                        }}
+                        title={`Items: ${document.items?.length || 0}`}
+                        aria-label={`Cantidad de items: ${document.items?.length || 0}`}
                     >
-                        <MTSIcon name="eye" className="mr-2" />
-                        Ver Detalles
-                    </MTSButton>
+                        <MTSIcon name="package" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap">
+                            {document.items?.length || 0}
+                        </span>
+                    </div>
+
+                    {/* Chip: Fecha */}
+                    <div 
+                        className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                        style={{
+                            backgroundColor: '#f9fafb',
+                            borderColor: '#e5e7eb',
+                            color: theme.palette.text.primary
+                        }}
+                        title={`Fecha: ${document.dates?.document || ''}`}
+                        aria-label={`Fecha del documento: ${document.dates?.document || ''}`}
+                    >
+                        <MTSIcon name="calendar" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap text-[10px]">
+                            {document.dates?.document || 'N/A'}
+                        </span>
+                    </div>
                 </div>
-            </MTSCardContent>
+            </div>
         </MTSCard>
     );
 };

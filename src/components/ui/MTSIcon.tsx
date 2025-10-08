@@ -1,7 +1,7 @@
 
 //Desde menu faltan actualizar los iconos
 export interface MTSIconProps {
-  name: 'user' | 'lock' | 'eye' | 'eye-off' | 'search' | 'email' | 'phone' | 'calendar' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'close' | 'check' | 'warning' | 'info' | 'menu' | 'settings' | 'bell' | 'arrow-left' | 'picking' | 'packing' | 'control' | 'remito' | 'logout' | 'orders' | 'inventory' | 'reports' | 'barcode' | 'qr-code' | 'qr-code-scan' | 'archive-box' | 'undo' | 'back';
+  name: 'user' | 'lock' | 'eye' | 'eye-off' | 'search' | 'email' | 'phone' | 'calendar' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'close' | 'check' | 'warning' | 'info' | 'menu' | 'settings' | 'bell' | 'arrow-left' | 'picking' | 'packing' | 'control' | 'remito' | 'logout' | 'orders' | 'inventory' | 'reports' | 'barcode' | 'qr-code' | 'qr-code-scan' | 'archive-box' | 'undo' | 'back' | 'map-pin' | 'package' | 'location' | 'building' | 'tag';
   size?: 'small' | 'medium' | 'large';
   variant?: 'outline' | 'solid';
   className?: string;
@@ -12,7 +12,7 @@ export function MTSIcon({
   name, 
   size = 'medium', 
   variant = 'outline',
-  className = 'cursor-pointer',
+  className = '',
   color = 'currentColor'
 }: MTSIconProps) {
   const getSize = () => {
@@ -432,6 +432,66 @@ export function MTSIcon({
             fillRule="evenodd"
             d="M9.53 2.47a.75.75 0 0 1 0 1.06L4.81 8.25H15a6.75 6.75 0 0 1 0 13.5h-3a.75.75 0 0 1 0-1.5h3a5.25 5.25 0 1 0 0-10.5H4.81l4.72 4.72a.75.75 0 1 1-1.06 1.06l-6-6a.75.75 0 0 1 0-1.06l6-6a.75.75 0 0 1 1.06 0Z"
             clipRule="evenodd"
+          />
+        );
+      case 'map-pin':
+      case 'location':
+        return (
+          <path
+            fillRule="evenodd"
+            d="m11.54 22.351.07.04.028.016a.76.76 0 0 0 .723 0l.028-.015.071-.041a16.975 16.975 0 0 0 1.144-.742 19.58 19.58 0 0 0 2.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 0 0-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 0 0 2.682 2.282 16.975 16.975 0 0 0 1.145.742ZM12 13.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+            clipRule="evenodd"
+          />
+        );
+      case 'package':
+        if (variant === 'solid') {
+          return (
+            <path
+              fillRule="evenodd"
+              d="M7.5 6v.75H5.513c-.96 0-1.764.724-1.865 1.679l-1.263 12A1.875 1.875 0 0 0 4.25 22.5h15.5a1.875 1.875 0 0 0 1.865-2.071l-1.263-12a1.875 1.875 0 0 0-1.865-1.679H16.5V6a4.5 4.5 0 1 0-9 0ZM12 3a3 3 0 0 0-3 3v.75h6V6a3 3 0 0 0-3-3Zm-3 8.25a3 3 0 1 0 6 0v-.75a.75.75 0 0 1 1.5 0v.75a4.5 4.5 0 1 1-9 0v-.75a.75.75 0 0 1 1.5 0v.75Z"
+              clipRule="evenodd"
+            />
+          );
+        }
+        return (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+          />
+        );
+      case 'building':
+        if (variant === 'solid') {
+          return (
+            <path
+              fillRule="evenodd"
+              d="M4.5 2.25a.75.75 0 0 0 0 1.5v16.5h-.75a.75.75 0 0 0 0 1.5h16.5a.75.75 0 0 0 0-1.5h-.75V3.75a.75.75 0 0 0 0-1.5h-15ZM9 6a.75.75 0 0 0 0 1.5h1.5a.75.75 0 0 0 0-1.5H9Zm-.75 3.75A.75.75 0 0 1 9 9h1.5a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75ZM9 12a.75.75 0 0 0 0 1.5h1.5a.75.75 0 0 0 0-1.5H9Zm3.75-5.25A.75.75 0 0 1 13.5 6H15a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75ZM13.5 9a.75.75 0 0 0 0 1.5H15A.75.75 0 0 0 15 9h-1.5Zm-.75 3.75a.75.75 0 0 1 .75-.75H15a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75ZM9 19.5v-2.25a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-.75.75h-4.5A.75.75 0 0 1 9 19.5Z"
+              clipRule="evenodd"
+            />
+          );
+        }
+        return (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"
+          />
+        );
+      case 'tag':
+        if (variant === 'solid') {
+          return (
+            <path
+              fillRule="evenodd"
+              d="M5.25 2.25a3 3 0 0 0-3 3v4.318a3 3 0 0 0 .879 2.121l9.58 9.581c.92.92 2.39 1.186 3.548.428a18.849 18.849 0 0 0 5.441-5.44c.758-1.16.492-2.629-.428-3.548l-9.58-9.581a3 3 0 0 0-2.122-.879H5.25ZM6.375 7.5a1.125 1.125 0 1 0 0-2.25 1.125 1.125 0 0 0 0 2.25Z"
+              clipRule="evenodd"
+            />
+          );
+        }
+        return (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z M6 6h.008v.008H6V6Z"
           />
         );
       default:

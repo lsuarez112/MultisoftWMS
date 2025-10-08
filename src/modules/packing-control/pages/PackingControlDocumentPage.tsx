@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useTheme } from '@/theme/ThemeContext';
 import {
   MTSCard,
-  MTSCardContent,
   MTSButton,
   MTSBadge,
   AppLayout,
@@ -13,6 +13,7 @@ import { API } from '@/lib/api';
 import type { PackingControlDocument, PackingControlItem } from '../api/packing-control.api';
 
 export default function PackingControlDocumentPage() {
+  const { theme } = useTheme();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { showNotification, NotificationComponent } = useNotification();
@@ -146,64 +147,140 @@ export default function PackingControlDocumentPage() {
       subtitle={document ? `${document.letter}-${document.prefix?.number?.padStart(4, '0') || '0000'}-${document.number}` : 'Cargando...'}
     >
       <div className="space-y-6">
-        {/* Información del Cliente */}
+        {/* Header del Documento - REESTILIZADO */}
         {document && (
-          <MTSCard>
-            <MTSCardContent className="p-3">
-              <h2 className="text-base font-medium text-gray-900 mb-2">Información del Cliente</h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Cliente:</span>
-                  <p className="text-xs text-gray-700">{document.client?.id || 'N/A'}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Nombre:</span>
-                  <p className="text-xs text-gray-700 truncate" title={document.client?.description || 'Sin descripción'}>
-                    {document.client?.description || 'Sin descripción'}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Estado:</span>
-                  <div className="mt-1">
-                    <MTSBadge variant="secondary" size="small">
-                      {document.status || 'N/A'}
-                    </MTSBadge>
+          <MTSCard variant="elevated" padding="none">
+            <div className="p-4 sm:p-5 space-y-2">
+              {/* LÍNEA 1: Documento ID + Estado */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <h1 
+                  className="text-xl sm:text-2xl font-bold tracking-tight"
+                  style={{ color: theme.palette.text.primary }}
+                >
+                  {`${document.letter}-${document.prefix?.number?.padStart(4, '0') || '0000'}-${document.number}`}
+                </h1>
+                <MTSBadge 
+                  variant="primary"
+                  className="self-start sm:self-center"
+                >
+                  {document.status || 'N/A'}
+                </MTSBadge>
+              </div>
+
+              {/* LÍNEA 2: Cliente */}
+              <div className="flex flex-wrap gap-2">
+                <div
+                  className="chip-metadata flex items-center gap-2 px-3 py-2 rounded-full text-sm border"
+                  style={{
+                    backgroundColor: '#f9fafb',
+                    borderColor: '#e5e7eb',
+                    color: theme.palette.text.primary
+                  }}
+                  title={`Cliente: ${document.client?.description || 'Sin descripción'}`}
+                  aria-label={`Cliente: ${document.client?.description || 'Sin descripción'}`}
+                >
+                  <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold whitespace-nowrap">
+                      {document.client?.id || 'N/A'}
+                    </span>
+                    <span className="text-gray-400">•</span>
+                    <span className="text-xs truncate max-w-[200px]" style={{ color: theme.palette.text.secondary }}>
+                      {document.client?.description || 'Sin descripción'}
+                    </span>
                   </div>
                 </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Zona:</span>
-                  <p className="text-xs text-gray-700">{document.zone || '-'}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Sucursal:</span>
-                  <p className="text-xs text-gray-700">{document.branch || '-'}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">C.Costo:</span>
-                  <p className="text-xs text-gray-700 truncate" title={document.costCenter ? `${document.costCenter.id} - ${document.costCenter.description}` : 'No especificado'}>
-                    {document.costCenter?.id || '-'}
+              </div>
+
+              {/* LÍNEA 3: Metadata en chips */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                {/* Chip: Zona */}
+                {document.zone && (
+                  <div 
+                    className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Zona: ${document.zone}`}
+                    aria-label={`Zona: ${document.zone}`}
+                  >
+                    <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap truncate">
+                      {document.zone}
+                    </span>
+                  </div>
+                )}
+
+                {/* Chip: Sucursal */}
+                {document.branch && (
+                  <div 
+                    className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Sucursal: ${document.branch}`}
+                    aria-label={`Sucursal: ${document.branch}`}
+                  >
+                    <MTSIcon name="building" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap truncate">
+                      {document.branch}
+                    </span>
+                  </div>
+                )}
+
+                {/* Chip: Centro de Costo */}
+                {document.costCenter && (
+                  <div 
+                    className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Centro de Costo: ${document.costCenter.id} - ${document.costCenter.description}`}
+                    aria-label={`Centro de costo: ${document.costCenter.id}`}
+                  >
+                    <MTSIcon name="info" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap truncate">
+                      C.C: {document.costCenter.id}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Observaciones (si existen) */}
+              {document.observations && (
+                <div className="pt-3 border-t border-gray-200">
+                  <span 
+                    className="text-xs font-medium uppercase tracking-wide"
+                    style={{ color: theme.palette.text.secondary }}
+                  >
+                    Observaciones del Documento
+                  </span>
+                  <p className="text-sm mt-2" style={{ color: theme.palette.text.primary }}>
+                    {document.observations}
                   </p>
                 </div>
-              </div>
-              {document.observations && (
-                <div className="mt-3 pt-3 border-t border-gray-200">
-                  <span className="text-xs font-medium text-gray-500">Observaciones:</span>
-                  <p className="text-xs text-gray-700 mt-1">{document.observations}</p>
-                </div>
               )}
-            </MTSCardContent>
+            </div>
           </MTSCard>
         )}
 
         {/* Controles de selección */}
         {!loading && sortedItems.length > 0 && (
-          <MTSCard>
-            <MTSCardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <h3 className="text-lg font-medium text-gray-900">Control de Items</h3>
+          <MTSCard variant="elevated" padding="none">
+            <div className="p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h3 className="text-base font-semibold" style={{ color: theme.palette.text.primary }}>
+                    Control de Items
+                  </h3>
                   <MTSBadge variant="info" size="small">
-                    {checkedItems.size} de {sortedItems.length} items controlados
+                    {checkedItems.size} / {sortedItems.length}
                   </MTSBadge>
                 </div>
                 <div className="flex gap-2">
@@ -225,27 +302,27 @@ export default function PackingControlDocumentPage() {
                   </MTSButton>
                 </div>
               </div>
-            </MTSCardContent>
+            </div>
           </MTSCard>
         )}
 
         {/* Lista de items */}
         {loading ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             {[...Array(6)].map((_, index) => (
               <MTSCard key={index} className="animate-pulse">
-                <MTSCardContent className="p-6">
+                <div className="p-6">
                   <div className="h-4 bg-gray-200 rounded mb-2"></div>
                   <div className="h-3 bg-gray-200 rounded mb-4"></div>
                   <div className="h-2 bg-gray-200 rounded mb-2"></div>
                   <div className="h-2 bg-gray-200 rounded"></div>
-                </MTSCardContent>
+                </div>
               </MTSCard>
             ))}
           </div>
         ) : sortedItems.length === 0 ? (
           <MTSCard>
-            <MTSCardContent className="p-8 text-center">
+            <div className="p-8 text-center">
               <MTSIcon name="archive-box" className="text-6xl text-gray-400 mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">
                 No hay items
@@ -253,59 +330,52 @@ export default function PackingControlDocumentPage() {
               <p className="text-gray-600">
                 Este documento no tiene items para controlar
               </p>
-            </MTSCardContent>
+            </div>
           </MTSCard>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             {sortedItems.map((item) => {
               const itemKey = `${item.id}-${item.renglon}`;
               const isChecked = checkedItems.has(itemKey);
               
               return (
-                <MTSCard 
-                  key={itemKey} 
-                  className={`hover:shadow-md transition-all duration-200 ${
-                    isChecked ? 'ring-2 ring-green-500 bg-green-50' : ''
-                  }`}
+                <div
+                  key={itemKey}
+                  style={{
+                    backgroundColor: isChecked ? '#f0fdf4' : undefined
+                  }}
+                  className="rounded-lg"
                 >
-                  <MTSCardContent className="p-4">
-                    <div className="flex items-center gap-4">
-                      {/* Información del item */}
-                      <div className="flex-1">
-                        {/* Primera fila: Código y Descripción */}
-                        <div className="flex items-center gap-4 mb-2">
-                          <h3 className="font-semibold text-lg text-blue-800">
-                            {item.code || 'N/A'}
-                          </h3>
-                          <p className="text-sm text-gray-800 font-medium flex-1">
-                            {item.description || 'Sin descripción'}
-                          </p>
-                        </div>
-
-                        {/* Segunda fila: Código alternativo */}
+                  <MTSCard 
+                    variant="elevated"
+                    padding="none"
+                    className={`hover:shadow-lg transition-all duration-200 ${
+                      isChecked ? 'ring-2 ring-green-500' : ''
+                    }`}
+                  >
+                  <div className="p-2.5 sm:p-3 flex flex-col gap-2">
+                    {/* FILA 1: Header (Código + Badges + Checkbox) */}
+                    <div className="flex items-center justify-between gap-2">
+                      {/* Izquierda: Código */}
+                      <div className="flex items-baseline gap-1.5">
+                        <h3 
+                          className="font-semibold text-base leading-none"
+                          style={{ color: theme.palette.text.primary }}
+                        >
+                          {item.code || 'N/A'}
+                        </h3>
                         {item.alternativeCode && (
-                          <div className="mb-3">
-                            <p className="text-xs text-gray-600">
-                              Alt: {item.alternativeCode}
-                            </p>
-                          </div>
+                          <span 
+                            className="text-xs leading-none"
+                            style={{ color: theme.palette.text.secondary }}
+                          >
+                            ({item.alternativeCode})
+                          </span>
                         )}
-
-                        {/* Tercera fila: Ubicación y Depósito */}
-                        <div className="flex gap-6 text-sm text-gray-600">
-                          <div>
-                            <span className="font-medium">Ubicación:</span>
-                            <span className="ml-1">{item.location || 'N/A'}</span>
-                          </div>
-                          <div>
-                            <span className="font-medium">Depósito:</span>
-                            <span className="ml-1">{item.deposit || 'N/A'}</span>
-                          </div>
-                        </div>
                       </div>
 
-                      {/* Información de control - lado derecho */}
-                      <div className="flex-shrink-0 flex flex-col items-end gap-2">
+                      {/* Derecha: Cantidad + Estado + Checkbox */}
+                      <div className="flex items-center gap-2 flex-shrink-0">
                         {/* Badge de cantidad */}
                         <MTSBadge 
                           variant={
@@ -316,31 +386,79 @@ export default function PackingControlDocumentPage() {
                         >
                           {item.packed || 0}/{item.quantity || 0}
                         </MTSBadge>
-                        
-                        {/* Estado de control */}
+
+                        {/* Badge de estado */}
                         {isChecked ? (
                           <MTSBadge variant="success" size="small">
-                            <MTSIcon name="check" size="small" className="mr-1" />
-                            Controlado
+                            ✓
                           </MTSBadge>
                         ) : (
                           <MTSBadge variant="secondary" size="small">
                             Pendiente
                           </MTSBadge>
                         )}
-                        
-                        {/* Checkbox de control */}
+
+                        {/* Checkbox */}
                         <input
                           type="checkbox"
                           id={`control-${itemKey}`}
                           checked={isChecked}
                           onChange={() => handleItemCheck(item.id, item.renglon)}
-                          className="h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded cursor-pointer"
+                          className="h-5 w-5 text-green-600 focus:ring-green-500 border-gray-300 rounded cursor-pointer flex-shrink-0"
                         />
                       </div>
                     </div>
-                  </MTSCardContent>
-                </MTSCard>
+
+                    {/* FILA 2: Descripción */}
+                    <div>
+                      <p 
+                        className="text-sm leading-tight truncate"
+                        style={{ color: theme.palette.text.secondary }}
+                        title={item.description || 'Sin descripción'}
+                      >
+                        {item.description || 'Sin descripción'}
+                      </p>
+                    </div>
+
+                    {/* FILA 3: Metadatos (Ubicación + Depósito) */}
+                    <div className="flex items-center gap-2">
+                      {/* Chip: Ubicación */}
+                      <div 
+                        className="chip-metadata flex items-center gap-1 px-2 py-1 rounded-full text-xs border flex-shrink-0"
+                        style={{
+                          backgroundColor: '#f9fafb',
+                          borderColor: '#e5e7eb',
+                          color: theme.palette.text.primary
+                        }}
+                        title={`Ubicación: ${item.location || 'N/A'}`}
+                        aria-label={`Ubicación: ${item.location || 'N/A'}`}
+                      >
+                        <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap">
+                          {item.location || 'N/A'}
+                        </span>
+                      </div>
+
+                      {/* Chip: Depósito */}
+                      <div 
+                        className="chip-metadata flex items-center gap-1 px-2 py-1 rounded-full text-xs border flex-shrink-0"
+                        style={{
+                          backgroundColor: '#f9fafb',
+                          borderColor: '#e5e7eb',
+                          color: theme.palette.text.primary
+                        }}
+                        title={`Depósito: ${item.deposit || 'N/A'}`}
+                        aria-label={`Depósito: ${item.deposit || 'N/A'}`}
+                      >
+                        <MTSIcon name="building" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap">
+                          {item.deposit || 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  </MTSCard>
+                </div>
               );
             })}
           </div>

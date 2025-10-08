@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useTheme } from '@/theme/ThemeContext';
 import {
   MTSCard,
   MTSCardContent,
@@ -14,6 +15,7 @@ import type { PackingDocument, PackingItem } from '../api/packing.api';
 import { PackingItemModal } from '../components';
 
 export default function PackingDocumentPage() {
+  const { theme } = useTheme();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { showNotification, NotificationComponent } = useNotification();
@@ -22,14 +24,14 @@ export default function PackingDocumentPage() {
   const [document, setDocument] = useState<PackingDocument | null>(null);
   const [items, setItems] = useState<PackingItem[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Estados del modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<PackingItem | null>(null);
-  
+
   // Estados para observaciones globales
   const [globalObservation, setGlobalObservation] = useState<string>('');
-  
+
   // Estados para modales de confirmación
   const [showModifyQuantityModal, setShowModifyQuantityModal] = useState(false);
   const [showFinishModal, setShowFinishModal] = useState(false);
@@ -52,16 +54,16 @@ export default function PackingDocumentPage() {
   // Función para cargar datos del documento de packing
   const loadPackingDocument = async () => {
     if (!documentId) return;
-    
+
     setLoading(true);
     try {
       const response = await API.packing.getPackingData(documentId);
-      
+
       if (response.data && response.data.documents && response.data.documents.length > 0) {
         const doc = response.data.documents[0]; // Solo debe haber un documento
         setDocument(doc);
         setItems(doc.items);
-        
+
         // Cargar la observación del primer item (es la misma para todos)
         if (doc.items && doc.items.length > 0) {
           const firstItem = doc.items[0];
@@ -82,7 +84,7 @@ export default function PackingDocumentPage() {
 
   // Ordenar items por renglon y eliminar duplicados
   const sortedItems = [...items]
-    .filter((item, index, self) => 
+    .filter((item, index, self) =>
       // Eliminar duplicados por id + renglon
       index === self.findIndex(t => t.id === item.id && t.renglon === item.renglon)
     )
@@ -115,10 +117,10 @@ export default function PackingDocumentPage() {
 
         if (response.status === 'OK' || response.status === 'SUCCESS') {
           showNotification(
-            `Item ${selectedItem.code} armado: ${assembledQuantity} unidades`, 
+            `Item ${selectedItem.code} armado: ${assembledQuantity} unidades`,
             'success'
           );
-          
+
           // Recargar datos del documento para actualizar el item
           await loadPackingDocument();
         } else {
@@ -200,7 +202,7 @@ export default function PackingDocumentPage() {
   // Función para manejar el cambio de observación
   const handleObservationChange = async (newObservation: string) => {
     setGlobalObservation(newObservation);
-    
+
     if (document) {
       try {
         const payload = {
@@ -228,50 +230,126 @@ export default function PackingDocumentPage() {
       subtitle={document ? `${document.letter}-${document.prefix.padStart(4, '0')}-${document.number}` : 'Cargando...'}
     >
       <div className="space-y-6">
-        {/* Información del Cliente */}
+        {/* Header del Documento - REESTILIZADO */}
         {document && (
-          <MTSCard>
-            <MTSCardContent className="p-3">
-              <h2 className="text-base font-medium text-gray-900 mb-2">Información del Cliente</h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Cliente:</span>
-                  <p className="text-xs text-gray-700">{document.client.id}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Nombre:</span>
-                  <p className="text-xs text-gray-700 truncate" title={document.client.description}>{document.client.description}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Estado:</span>
-                  <div className="mt-1">
-                    <MTSBadge variant="secondary" size="small">
-                      {document.status}
-                    </MTSBadge>
+          <MTSCard variant="elevated" padding="none">
+            <div className="p-4 sm:p-5 space-y-2">
+              {/* LÍNEA 1: Documento ID + Estado */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <h1
+                  className="text-xl sm:text-2xl font-bold tracking-tight"
+                  style={{ color: theme.palette.text.primary }}
+                >
+                  {`${document.letter}-${document.prefix.padStart(4, '0')}-${document.number}`}
+                </h1>
+                <MTSBadge
+                  variant="primary"
+                  className="self-start sm:self-center"
+                >
+                  {document.status}
+                </MTSBadge>
+              </div>
+
+              {/* LÍNEA 2: Cliente */}
+              <div className="flex flex-wrap gap-2">
+                <div
+                  className="chip-metadata flex items-center gap-2 px-3 py-2 rounded-full text-sm border"
+                  style={{
+                    backgroundColor: '#f9fafb',
+                    borderColor: '#e5e7eb',
+                    color: theme.palette.text.primary
+                  }}
+                  title={`Cliente: ${document.client.description}`}
+                  aria-label={`Cliente: ${document.client.description}`}
+                >
+                  <MTSIcon name="user" size="small" variant="solid" aria-hidden="true" />
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold whitespace-nowrap">
+                      {document.client.id}
+                    </span>
+                    <span className="text-gray-400">•</span>
+                    <span className="text-xs truncate max-w-[200px]" style={{ color: theme.palette.text.secondary }}>
+                      {document.client.description}
+                    </span>
                   </div>
                 </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Zona:</span>
-                  <p className="text-xs text-gray-700">{document.zone || '-'}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">Sucursal:</span>
-                  <p className="text-xs text-gray-700">{document.branch || '-'}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-gray-500">C.Costo:</span>
-                  <p className="text-xs text-gray-700 truncate" title={document.costCenter ? `${document.costCenter.id} - ${document.costCenter.description}` : 'No especificado'}>
-                    {document.costCenter ? document.costCenter.id : '-'}
+              </div>
+
+              {/* LÍNEA 3: Metadata en chips */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                {/* Chip: Zona */}
+                {document.zone && (
+                  <div
+                    className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Zona: ${document.zone}`}
+                    aria-label={`Zona: ${document.zone}`}
+                  >
+                    <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap truncate">
+                      {document.zone}
+                    </span>
+                  </div>
+                )}
+
+                {/* Chip: Sucursal */}
+                {document.branch && (
+                  <div
+                    className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Sucursal: ${document.branch}`}
+                    aria-label={`Sucursal: ${document.branch}`}
+                  >
+                    <MTSIcon name="building" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap truncate">
+                      {document.branch}
+                    </span>
+                  </div>
+                )}
+
+                {/* Chip: Centro de Costo */}
+                {document.costCenter && (
+                  <div
+                    className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                    style={{
+                      backgroundColor: '#f9fafb',
+                      borderColor: '#e5e7eb',
+                      color: theme.palette.text.primary
+                    }}
+                    title={`Centro de Costo: ${document.costCenter.id} - ${document.costCenter.description}`}
+                    aria-label={`Centro de costo: ${document.costCenter.id}`}
+                  >
+                    <MTSIcon name="info" size="small" variant="solid" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap truncate">
+                      C.C: {document.costCenter.id}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Observaciones (si existen) */}
+              {document.observations && (
+                <div className="pt-3 border-t border-gray-200">
+                  <span
+                    className="text-xs font-medium uppercase tracking-wide"
+                    style={{ color: theme.palette.text.secondary }}
+                  >
+                    Observaciones del Documento
+                  </span>
+                  <p className="text-sm mt-2" style={{ color: theme.palette.text.primary }}>
+                    {document.observations}
                   </p>
                 </div>
-              </div>
-              {document.observations && (
-                <div className="mt-3 pt-3 border-t border-gray-200">
-                  <span className="text-xs font-medium text-gray-500">Observaciones:</span>
-                  <p className="text-xs text-gray-700 mt-1">{document.observations}</p>
-                </div>
               )}
-            </MTSCardContent>
+            </div>
           </MTSCard>
         )}
 
@@ -302,63 +380,97 @@ export default function PackingDocumentPage() {
             </MTSCardContent>
           </MTSCard>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             {sortedItems.map((item) => (
-              <MTSCard key={`${item.id}-${item.renglon}`} className="hover:shadow-md transition-shadow">
-                <MTSCardContent className="p-3">
-                  {/* Primera fila: Código, Descripción */}
-                  <div className="flex items-center gap-3 mb-2">
-                    <h3 className="font-semibold text-base text-blue-800">
-                      {item.code}
-                    </h3>
-                    <p className="text-sm text-gray-800 font-medium flex-1">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  {/* Segunda fila: Código alternativo */}
-                  {item.alternativeCode && (
-                    <div className="mb-2">
-                      <p className="text-xs text-gray-600">
-                        Alt: {item.alternativeCode}
+              <MTSCard
+                key={`${item.id}-${item.renglon}`}
+                variant="elevated"
+                padding="none"
+                className="hover:shadow-lg transition-shadow"
+              >
+                <div className="p-3 sm:p-4 flex flex-col gap-3">
+                  {/* BLOQUE 1: Header + Código + Descripción + Estado */}
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-baseline gap-2 mb-1 flex-wrap">
+                        <h3 className="text-base font-semibold" style={{ color: theme.palette.text.primary }}>
+                          {item.code}
+                        </h3>
+                        {item.alternativeCode && (
+                          <span className="text-xs" style={{ color: theme.palette.text.secondary }}>
+                            ({item.alternativeCode})
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm line-clamp-2" style={{ color: theme.palette.text.secondary }} title={item.description}>
+                        {item.description}
                       </p>
                     </div>
-                  )}
 
-                  {/* Tercera fila: Ubicación, Depósito, Cantidad y Botón Armar */}
-                  <div className="flex justify-between items-center">
-                    <div className="flex gap-4 text-sm text-gray-600">
-                      <div>
-                        <span className="font-medium">Ubicación:</span>
-                        <span className="ml-1">{item.location}</span>
-                      </div>
-                      <div>
-                        <span className="font-medium">Depósito:</span>
-                        <span className="ml-1">{item.deposit}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-2">
-                      <MTSBadge 
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {/* Badge de cantidad */}
+                      <MTSBadge
                         variant={
-                          item.packed >= item.quantity ? 'success' : 
-                          item.packed > 0 ? 'warning' : 'secondary'
+                          item.packed >= item.quantity ? 'success' :
+                            item.packed > 0 ? 'warning' : 'secondary'
                         }
                         size="small"
                       >
                         {item.packed}/{item.quantityReq}
                       </MTSBadge>
-                      <MTSButton
-                        variant="secondary"
-                        size="small"
-                        onClick={() => handleOpenModal(item)}
-                      >
-                        <MTSIcon name="packing" size="small" className="mr-1" />
-                        Armar
-                      </MTSButton>
                     </div>
                   </div>
-                </MTSCardContent>
+
+                  {/* BLOQUE 2: Metadata en chips + Botón Armar */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex gap-2 flex-wrap flex-1">
+                      {/* Chip: Ubicación */}
+                      <div
+                        className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                        style={{
+                          backgroundColor: '#f9fafb',
+                          borderColor: '#e5e7eb',
+                          color: theme.palette.text.primary
+                        }}
+                        title={`Ubicación: ${item.location}`}
+                        aria-label={`Ubicación: ${item.location}`}
+                      >
+                        <MTSIcon name="map-pin" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap truncate">
+                          {item.location}
+                        </span>
+                      </div>
+
+                      {/* Chip: Depósito */}
+                      <div
+                        className="chip-metadata flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border"
+                        style={{
+                          backgroundColor: '#f9fafb',
+                          borderColor: '#e5e7eb',
+                          color: theme.palette.text.primary
+                        }}
+                        title={`Depósito: ${item.deposit}`}
+                        aria-label={`Depósito: ${item.deposit}`}
+                      >
+                        <MTSIcon name="building" size="small" variant="solid" aria-hidden="true" />
+                        <span className="font-medium whitespace-nowrap">
+                          {item.deposit}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Botón Armar */}
+                    <MTSButton
+                      variant="secondary"
+                      size="small"
+                      onClick={() => handleOpenModal(item)}
+                      className="flex-shrink-0"
+                    >
+                      <MTSIcon name="packing" size="small" className="mr-1" />
+                      Armar
+                    </MTSButton>
+                  </div>
+                </div>
               </MTSCard>
             ))}
           </div>
@@ -394,7 +506,7 @@ export default function PackingDocumentPage() {
             >
               Modificar Cantidad
             </MTSButton>
-            
+
             <MTSButton
               variant="primary"
               size="large"
@@ -403,7 +515,7 @@ export default function PackingDocumentPage() {
             >
               Finalizar
             </MTSButton>
-            
+
             <MTSButton
               variant="secondary"
               size="large"
@@ -412,7 +524,7 @@ export default function PackingDocumentPage() {
             >
               Procesar
             </MTSButton>
-            
+
             <MTSButton
               variant="outline"
               size="large"
@@ -425,7 +537,7 @@ export default function PackingDocumentPage() {
         )}
 
         <NotificationComponent />
-        
+
         {/* Modal de Armado */}
         {selectedItem && (
           <PackingItemModal
@@ -444,11 +556,11 @@ export default function PackingDocumentPage() {
                 <MTSIcon name="settings" size="medium" className="text-blue-600 mr-3" />
                 <h3 className="text-lg font-semibold">Confirmar Modificar Cantidad</h3>
               </div>
-              
+
               <p className="text-gray-700 mb-6">
                 Aca colocar mensaje de confirmacion para modificar cantidad.
               </p>
-              
+
               <div className="flex justify-end space-x-3">
                 <MTSButton
                   variant="secondary"
@@ -477,11 +589,11 @@ export default function PackingDocumentPage() {
                 <MTSIcon name="check" size="medium" className="text-green-600 mr-3" />
                 <h3 className="text-lg font-semibold">Confirmar Finalización</h3>
               </div>
-              
+
               <p className="text-gray-700 mb-6">
                 Aca colocar mensaje de confirmacion para finalizar.
               </p>
-              
+
               <div className="flex justify-end space-x-3">
                 <MTSButton
                   variant="secondary"
@@ -510,11 +622,11 @@ export default function PackingDocumentPage() {
                 <MTSIcon name="check" size="medium" className="text-blue-600 mr-3" />
                 <h3 className="text-lg font-semibold">Confirmar Procesamiento</h3>
               </div>
-              
+
               <p className="text-gray-700 mb-6">
                 Aca colocar mensaje de confirmacion para procesar.
               </p>
-              
+
               <div className="flex justify-end space-x-3">
                 <MTSButton
                   variant="secondary"
@@ -543,11 +655,11 @@ export default function PackingDocumentPage() {
                 <MTSIcon name="warning" size="medium" className="text-red-600 mr-3" />
                 <h3 className="text-lg font-semibold">Confirmar Cancelación</h3>
               </div>
-              
+
               <p className="text-gray-700 mb-6">
                 Aca colocar mensaje de confirmacion para cancelar.
               </p>
-              
+
               <div className="flex justify-end space-x-3">
                 <MTSButton
                   variant="secondary"

@@ -319,7 +319,7 @@ export default function PackingPage() {
             </MTSCardContent>
           </MTSCard>
         ) : (
-          <div className={viewMode === 'documentos' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" : "space-y-4"}>
+          <div className="flex flex-col gap-4">
             {filteredItems.map((item, index) => {
               if (viewMode === 'documentos') {
                 const document = item as PackingDocument;
