@@ -454,7 +454,7 @@ export default function PickingPage() {
             {userData && depositos.length > 0 && pickingsConsolidados.length === 0 && (
               <div className="text-center py-8">
                 <p className="text-gray-500">
-                  No se encontraron pickings en estado de pickeo con los filtros aplicados
+                  No se encuentran pickings para realizar
                 </p>
               </div>
             )}

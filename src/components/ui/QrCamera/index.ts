@@ -1,0 +1,2 @@
+export { QrCamera } from './QrCamera';
+

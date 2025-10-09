@@ -9,6 +9,7 @@ export { MTSNotification, useNotification } from './ui/MTSNotification';
 export { ThemeSelector } from './ui/ThemeSelector';
 export { MTSDropdown } from './ui/MTSDropdown';
 export { MTSScanner } from './ui/MTSScanner';
+export { QrCamera } from './ui/QrCamera';
 export { MTSMultiSelect } from './ui/MTSMultiSelect';
 export { IconWithText } from './ui/IconWithText';
 export { SearchInput } from './SearchInput';

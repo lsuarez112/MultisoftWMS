@@ -1,7 +1,9 @@
 import { useTheme } from '@/theme/ThemeContext';
+import { useAccess } from '@/modules/auth/hooks/useAccess';
 
 export default function Footer() {
   const { theme } = useTheme();
+  const { hasAccess } = useAccess();
   
   return (
     <footer 
@@ -19,37 +21,52 @@ export default function Footer() {
              </p>
            </div>
           
-                     {/* Enlaces rápidos */}
-           <div>
-             <h3 className="text-lg font-semibold mb-4">Enlaces Rápidos</h3>
-             <ul className="space-y-2 text-sm">
-               <li>
-                 <a href="/pickingPage" className="text-gray-100 hover:text-white transition-colors">
-                   Picking
-                 </a>
-               </li>
-               <li>
-                 <a href="/packingPage" className="text-gray-100 hover:text-white transition-colors">
-                   Packing
-                 </a>
-               </li>
-               <li>
-                 <a href="/controlPage" className="text-gray-100 hover:text-white transition-colors">
-                   Control
-                 </a>
-               </li>
-               <li>
-                 <a href="/remitoPage" className="text-gray-100 hover:text-white transition-colors">
-                   Remito
-                 </a>
-               </li>
-               <li>
-                 <a href="/settingsPage" className="text-gray-100 hover:text-white transition-colors">
-                   Configuraciones
-                 </a>
-               </li>
-             </ul>
-           </div>
+                    {/* Enlaces rápidos */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4">Enlaces Rápidos</h3>
+            <ul className="space-y-2 text-sm">
+              {hasAccess('picking') && (
+                <li>
+                  <a href="/pickingPage" className="text-gray-100 hover:text-white transition-colors">
+                    Picking
+                  </a>
+                </li>
+              )}
+              {hasAccess('pickingControl') && (
+                <li>
+                  <a href="/pickingPage/control" className="text-gray-100 hover:text-white transition-colors">
+                    Picking Control
+                  </a>
+                </li>
+              )}
+              {hasAccess('packing') && (
+                <li>
+                  <a href="/packingPage" className="text-gray-100 hover:text-white transition-colors">
+                    Armado
+                  </a>
+                </li>
+              )}
+              {hasAccess('packingControl') && (
+                <li>
+                  <a href="/packingPage/control" className="text-gray-100 hover:text-white transition-colors">
+                    Control Armado
+                  </a>
+                </li>
+              )}
+              {hasAccess('remitos') && (
+                <li>
+                  <a href="/remitoPage" className="text-gray-100 hover:text-white transition-colors">
+                    Remito
+                  </a>
+                </li>
+              )}
+              <li>
+                <a href="/settingsPage" className="text-gray-100 hover:text-white transition-colors">
+                  Configuraciones
+                </a>
+              </li>
+            </ul>
+          </div>
           
                      {/* Información de contacto */}
            <div>

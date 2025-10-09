@@ -108,6 +108,7 @@ export default function PickingControlItemsPage() {
       totalPicked: number;
       pickingObs: string;
       pickingStatus: string;
+      isControllable: boolean;
       reprocessQuantity: number;
       documents: Array<{
         documentId: string;
@@ -158,6 +159,7 @@ export default function PickingControlItemsPage() {
               totalPicked: item.picked, // Total compartido (del primer registro)
               pickingObs: item.pickingObs,
               pickingStatus: item.pickingStatus,
+              isControllable: item.isControllable,
               reprocessQuantity: item.reprocessQuantity,
               documents: [{
                 documentId: document.id,
@@ -185,16 +187,17 @@ export default function PickingControlItemsPage() {
 
   // Función para retornar item al pickeo
   const handleReturnToPicking = (itemCode: string, itemDescription: string) => {
-    // Buscar el item para obtener el reprocessReasons y verificar el estado
+    // Buscar el item para obtener el reprocessReasons y verificar si es controlable
     const item = consolidatedItems.find(item => item.code === itemCode);
     
-    // Verificar que el item esté en estado CONTROLAR
-    if (item?.pickingStatus !== 'CONTROLAR') {
+    // Verificar que el item sea controlable
+    if (!item?.isControllable) {
       console.log('No se puede retornar item al pickeo:', {
         itemCode,
+        isControllable: item?.isControllable,
         currentStatus: item?.pickingStatus
       });
-      showNotification('Solo se pueden retornar items en estado CONTROLAR', 'error');
+      showNotification('Este item no puede ser retornado al pickeo', 'error');
       return;
     }
     
@@ -274,9 +277,9 @@ export default function PickingControlItemsPage() {
     setSelectedItemForModal(null);
   };
 
-  // Función para verificar si todos los items están en estado CONTROLAR
-  const allItemsInControlState = () => {
-    return consolidatedItems.every(item => item.pickingStatus === 'CONTROLAR');
+  // Función para verificar si todos los items son controlables
+  const allItemsControllable = () => {
+    return consolidatedItems.every(item => item.isControllable);
   };
 
   // Función para abrir modal de finalización
@@ -568,9 +571,9 @@ export default function PickingControlItemsPage() {
                           {/* Chip: Retornar al Pickeo */}
                           <button
                             onClick={() => handleReturnToPicking(item.code, item.description)}
-                            disabled={item.pickingStatus !== 'CONTROLAR'}
+                            disabled={!item.isControllable}
                             className={`chip-metadata flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border transition-all ${
-                              item.pickingStatus === 'CONTROLAR'
+                              item.isControllable
                                 ? 'cursor-pointer hover:bg-gray-100'
                                 : 'cursor-not-allowed opacity-50'
                             }`}
@@ -579,8 +582,8 @@ export default function PickingControlItemsPage() {
                               borderColor: '#e5e7eb',
                               color: theme.palette.text.primary
                             }}
-                            title={item.pickingStatus === 'CONTROLAR' ? 'Retornar al Pickeo' : 'Solo se pueden retornar items en estado CONTROLAR'}
-                            aria-label={item.pickingStatus === 'CONTROLAR' ? 'Retornar al pickeo' : 'No disponible para retornar'}
+                            title={item.isControllable ? 'Retornar al Pickeo' : 'Este item no puede ser retornado al pickeo'}
+                            aria-label={item.isControllable ? 'Retornar al pickeo' : 'No disponible para retornar'}
                           >
                             <MTSIcon name="back" size="small" variant="solid" aria-hidden="true" />
                             <span className="font-medium whitespace-nowrap">
@@ -626,10 +629,10 @@ export default function PickingControlItemsPage() {
             {consolidatedItems.length > 0 && (
               <div className="mt-8">
                 {/* Mensaje de estado cuando está deshabilitado */}
-                {!allItemsInControlState() && (
+                {!allItemsControllable() && (
                   <div className="mb-4 text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded p-3">
                     <MTSIcon name="warning" size="small" className="inline mr-2" />
-                    Para finalizar el control, todos los items deben estar en estado "CONTROLAR"
+                    Para finalizar el control, todos los items deben ser controlables
                   </div>
                 )}
                 
@@ -638,7 +641,7 @@ export default function PickingControlItemsPage() {
                     variant="primary"
                     size="medium"
                     onClick={handleFinalizeControl}
-                    disabled={!allItemsInControlState()}
+                    disabled={!allItemsControllable()}
                     className="flex items-center gap-2"
                   >
                     <MTSIcon name="check" size="small" />

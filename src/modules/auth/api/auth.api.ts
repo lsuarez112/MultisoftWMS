@@ -1,5 +1,4 @@
 import { http } from '@/lib/http';
-import { SosRounded } from '@mui/icons-material';
 
 export type AuthInitResponse = {
   status: 'OK' | string;
@@ -49,6 +48,13 @@ export type MeResponse = {
     picking?: {
       permitirPickearMasQueIndicada?: boolean;
     };
+    access?: {
+      picking: boolean;
+      pickingControl: boolean;
+      packing: boolean;
+      packingControl: boolean;
+      remitos: boolean;
+    };
   };
   [key: string]: any;
 };
@@ -62,8 +68,15 @@ export const AuthAPI = {
       headers: { 'X-Login-Nonce': payload.nonce },
     });
   },
-  me() {
-    return http.get<MeResponse>('/auth/me');
+  async me() {
+    const response = await http.get<MeResponse>('/auth/me');
+    
+    // Mostrar el nodo access en consola cada vez que se llame a /auth/me
+    if (response.user?.access) {
+      console.log('🔐 GET /auth/me - Permisos de acceso del usuario:', response.user.access);
+    }
+    
+    return response;
   },
   validateLogin() {
     // Obtener las credenciales guardadas en localStorage

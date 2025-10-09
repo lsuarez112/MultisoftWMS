@@ -1,5 +1,5 @@
-import React from 'react';
-import BarcodeScanner from 'react-qr-barcode-scanner';
+import React, { useEffect, useRef } from 'react';
+import { BrowserMultiFormatReader, NotFoundException, DecodeHintType, BarcodeFormat } from '@zxing/library';
 import { MTSIcon } from '../MTSIcon';
 
 interface MTSScannerProps {
@@ -10,6 +10,10 @@ interface MTSScannerProps {
   message?: string;
 }
 
+/**
+ * MTSScanner - Escáner universal de códigos QR y barras
+ * Soporta todos los formatos comunes de códigos QR y códigos de barras
+ */
 export const MTSScanner: React.FC<MTSScannerProps> = ({
   isOpen,
   onClose,
@@ -17,91 +21,156 @@ export const MTSScanner: React.FC<MTSScannerProps> = ({
   mode = 'barcode',
   message
 }) => {
-  if (!isOpen) return null;
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
 
-  const handleScan = (err: any, result: any) => {
-    if (result) {
-      const scannedText = result.text;
-      console.log('Código escaneado:', scannedText);
-      onScan(scannedText);
-    } else if (err) {
-      console.error('Error al escanear:', err);
+  useEffect(() => {
+    if (!isOpen) {
+      // Limpiar cuando el escáner se cierre
+      if (codeReaderRef.current) {
+        codeReaderRef.current.reset();
+        codeReaderRef.current = null;
+      }
+      return;
     }
-  };
+
+    // Configurar hints para optimizar la detección de múltiples formatos
+    const hints = new Map();
+    const formats = [
+      BarcodeFormat.QR_CODE,        // Códigos QR
+      BarcodeFormat.EAN_13,         // Códigos de barras EAN-13 (productos)
+      BarcodeFormat.EAN_8,          // Códigos de barras EAN-8
+      BarcodeFormat.UPC_A,          // UPC-A (productos USA)
+      BarcodeFormat.UPC_E,          // UPC-E
+      BarcodeFormat.CODE_128,       // Code 128 (logística)
+      BarcodeFormat.CODE_39,        // Code 39 (inventario)
+      BarcodeFormat.CODE_93,        // Code 93
+      BarcodeFormat.ITF,            // Interleaved 2 of 5
+      BarcodeFormat.CODABAR,        // Codabar
+      BarcodeFormat.DATA_MATRIX,    // Data Matrix
+    ];
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, formats);
+    hints.set(DecodeHintType.TRY_HARDER, true);
+
+    // Inicializar el lector de códigos ZXing con hints
+    const codeReader = new BrowserMultiFormatReader(hints);
+    codeReaderRef.current = codeReader;
+
+    const startScanning = async () => {
+      try {
+        const videoInputDevices = await codeReader.listVideoInputDevices();
+        
+        if (videoInputDevices.length === 0) {
+          console.error('No se encontraron cámaras disponibles');
+          return;
+        }
+
+        // Buscar cámara trasera en dispositivos móviles
+        const backCamera = videoInputDevices.find(device => 
+          device.label.toLowerCase().includes('back') || 
+          device.label.toLowerCase().includes('trasera') ||
+          device.label.toLowerCase().includes('rear')
+        );
+
+        const selectedDeviceId = backCamera?.deviceId || videoInputDevices[0].deviceId;
+
+        // Iniciar escaneo continuo
+        codeReader.decodeFromVideoDevice(
+          selectedDeviceId,
+          videoRef.current!,
+          (result, error) => {
+            if (result) {
+              const scannedText = result.getText();
+              console.log('Código escaneado:', scannedText);
+              onScan(scannedText);
+            }
+            
+            if (error && !(error instanceof NotFoundException)) {
+              // Solo mostrar errores que no sean "código no encontrado"
+              console.error('Error al escanear:', error);
+            }
+          }
+        );
+      } catch (error) {
+        console.error('Error al iniciar la cámara:', error);
+      }
+    };
+
+    startScanning();
+
+    // Cleanup al desmontar o cerrar
+    return () => {
+      if (codeReaderRef.current) {
+        codeReaderRef.current.reset();
+      }
+    };
+  }, [isOpen, onScan]);
+
+  if (!isOpen) return null;
 
   const getMessage = () => {
     if (message) return message;
-    return mode === 'barcode' ? 'Escaneando Código de Barras' : 'Escaneando QR Code';
+    return 'Escaneando QR o Código de Barras';
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black overflow-hidden">
-      {/* Botón de cerrar en la esquina superior izquierda */}
+      {/* Botón de cerrar arriba a la derecha (minimalista) */}
       <button
         onClick={onClose}
-        className="absolute top-4 left-4 z-20 w-12 h-12 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center transition-colors duration-200 shadow-lg"
+        className="absolute top-4 right-4 z-20 w-10 h-10 text-white/80 hover:text-white flex items-center justify-center transition-colors duration-200"
         aria-label="Cerrar escáner"
       >
-        <MTSIcon name="close" size="medium" />
+        <svg 
+          className="w-8 h-8" 
+          fill="none" 
+          stroke="currentColor" 
+          viewBox="0 0 24 24"
+        >
+          <path 
+            strokeLinecap="round" 
+            strokeLinejoin="round" 
+            strokeWidth={2} 
+            d="M6 18L18 6M6 6l12 12" 
+          />
+        </svg>
       </button>
 
-      {/* Badge minimalista con mensaje */}
-      <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-20">
-        <div className="bg-white/90 backdrop-blur-sm rounded-full px-3 py-1 shadow-lg">
-          <span className="text-sm font-medium text-gray-800">
-            {getMessage()}
-          </span>
+      {/* Badge informativo minimalista */}
+      {message && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-20">
+          <div className="bg-gray-800/60 backdrop-blur-sm rounded-full px-4 py-1.5 shadow-lg">
+            <span className="text-sm font-medium text-white">
+              {getMessage()}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Mira de escaneo en el centro */}
-      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20">
+      {/* Mira (retícula) centrada minimalista - gris suave */}
+      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none">
         <div className="relative">
-          {/* Marco de la mira - responsive */}
-          <div className="w-48 h-48 sm:w-64 sm:h-64 border-2 border-white rounded-lg relative">
-            {/* Esquinas de la mira */}
-            <div className="absolute top-0 left-0 w-8 h-8 sm:w-10 sm:h-10 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
-            <div className="absolute top-0 right-0 w-8 h-8 sm:w-10 sm:h-10 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
-            <div className="absolute bottom-0 left-0 w-8 h-8 sm:w-10 sm:h-10 border-b-4 border-l-4 border-white rounded-bl-lg"></div>
-            <div className="absolute bottom-0 right-0 w-8 h-8 sm:w-10 sm:h-10 border-b-4 border-r-4 border-white rounded-br-lg"></div>
-            
-            {/* Punto central con animación */}
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-2 h-2 sm:w-3 sm:h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
-          </div>
-          
-          {/* Texto de instrucción en la mira */}
-          <div className="absolute -bottom-6 sm:-bottom-8 left-1/2 transform -translate-x-1/2 text-white text-center">
-            <p className="text-xs sm:text-sm font-medium">Apunta aquí</p>
+          {/* Marco de la mira - responsive y minimalista */}
+          <div className="w-56 h-56 sm:w-72 sm:h-72 border border-gray-400/50 rounded-lg relative">
+            {/* Esquinas minimalistas */}
+            <div className="absolute -top-0.5 -left-0.5 w-6 h-6 sm:w-8 sm:h-8 border-t-2 border-l-2 border-gray-400 rounded-tl-lg"></div>
+            <div className="absolute -top-0.5 -right-0.5 w-6 h-6 sm:w-8 sm:h-8 border-t-2 border-r-2 border-gray-400 rounded-tr-lg"></div>
+            <div className="absolute -bottom-0.5 -left-0.5 w-6 h-6 sm:w-8 sm:h-8 border-b-2 border-l-2 border-gray-400 rounded-bl-lg"></div>
+            <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 sm:w-8 sm:h-8 border-b-2 border-r-2 border-gray-400 rounded-br-lg"></div>
           </div>
         </div>
       </div>
 
-      {/* Cámara de fondo - contenedor optimizado para móviles */}
-      <div className="absolute inset-0 w-full h-full overflow-hidden">
-        <div className="w-full h-full">
-          <BarcodeScanner
-            width="100%"
-            height="100%"
-            onUpdate={handleScan}
-          />
-        </div>
-      </div>
-
-      {/* CSS personalizado para el video de la cámara */}
-      <style dangerouslySetInnerHTML={{
-        __html: `
-          video[data-testid="video"] {
-            position: absolute !important;
-            top: 50% !important;
-            left: 50% !important;
-            transform: translate(-50%, -50%) !important;
-            width: 100vw !important;
-            height: 100vh !important;
-            object-fit: cover !important;
-            z-index: 1 !important;
-          }
-        `
-      }} />
+      {/* Video de la cámara - pantalla completa */}
+      <video
+        ref={videoRef}
+        className="absolute inset-0 w-full h-full object-cover"
+        style={{ 
+          width: '100vw', 
+          height: '100vh',
+          objectFit: 'cover'
+        }}
+      />
     </div>
   );
 };
