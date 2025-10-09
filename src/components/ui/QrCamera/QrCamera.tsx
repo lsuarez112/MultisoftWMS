@@ -43,8 +43,10 @@ export const QrCamera: React.FC<QrCameraProps> = ({
     if (!isOpen) {
       // Limpiar recursos cuando el escáner se cierre
       if (codeReaderRef.current) {
+        console.log('🛑 [MTSScanner] Cerrando escáner y liberando recursos de cámara...');
         codeReaderRef.current.reset();
         codeReaderRef.current = null;
+        console.log('✅ [MTSScanner] Escáner cerrado correctamente');
       }
       return;
     }
@@ -73,10 +75,16 @@ export const QrCamera: React.FC<QrCameraProps> = ({
 
     const startScanning = async () => {
       try {
+        console.log('🎥 [MTSScanner] Iniciando escáner de códigos QR/Barras...');
         const videoInputDevices = await codeReader.listVideoInputDevices();
         
+        console.log(`📹 [MTSScanner] Cámaras detectadas: ${videoInputDevices.length}`);
+        videoInputDevices.forEach((device, index) => {
+          console.log(`   ${index + 1}. ${device.label} (ID: ${device.deviceId})`);
+        });
+        
         if (videoInputDevices.length === 0) {
-          console.error('No se encontraron cámaras disponibles');
+          console.error('❌ [MTSScanner] No se encontraron cámaras disponibles');
           return;
         }
 
@@ -88,26 +96,51 @@ export const QrCamera: React.FC<QrCameraProps> = ({
         );
 
         const selectedDeviceId = backCamera?.deviceId || videoInputDevices[0].deviceId;
+        const selectedCamera = videoInputDevices.find(d => d.deviceId === selectedDeviceId);
+        console.log(`✅ [MTSScanner] Cámara seleccionada: ${selectedCamera?.label || 'Desconocida'}`);
+        console.log('🔄 [MTSScanner] Iniciando escaneo continuo...');
+        console.log('📊 [MTSScanner] El escáner intentará detectar códigos aproximadamente cada 100-300ms');
+
+        let scanAttempts = 0;
+        const startTime = Date.now();
 
         // Iniciar escaneo continuo
         await codeReader.decodeFromVideoDevice(
           selectedDeviceId,
           videoRef.current!,
           (result, error) => {
+            scanAttempts++;
+            const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+            
+            // Log cada 10 intentos para no saturar la consola
+            if (scanAttempts % 10 === 0) {
+              console.log(`🔍 [MTSScanner] Intento #${scanAttempts} - Tiempo transcurrido: ${elapsed}s`);
+            }
+            
             if (result) {
               const scannedText = result.getText();
-              console.log('✅ Código escaneado:', scannedText);
+              const scanRate = (scanAttempts / parseFloat(elapsed)).toFixed(1);
+              console.log('╔═══════════════════════════════════════════════════════════╗');
+              console.log('║ ✅ [MTSScanner] CÓDIGO DETECTADO                          ║');
+              console.log('╠═══════════════════════════════════════════════════════════╣');
+              console.log(`║ 📝 Código: ${scannedText.padEnd(44)} ║`);
+              console.log(`║ 🎯 Intento: #${scanAttempts.toString().padEnd(43)} ║`);
+              console.log(`║ ⏱️  Tiempo: ${elapsed}s ${' '.repeat(44 - elapsed.length)} ║`);
+              console.log(`║ 📈 Tasa de escaneo: ~${scanRate} intentos/seg ${' '.repeat(27 - scanRate.length)} ║`);
+              console.log('╚═══════════════════════════════════════════════════════════╝');
               onScan(scannedText);
             }
             
             if (error && !(error instanceof NotFoundException)) {
               // Solo mostrar errores que no sean "código no encontrado"
-              console.error('Error al escanear:', error);
+              console.error(`❌ [MTSScanner] Error al escanear (intento #${scanAttempts}):`, error);
             }
           }
         );
+        
+        console.log('✅ [MTSScanner] Escáner activado y funcionando');
       } catch (error) {
-        console.error('Error al iniciar la cámara:', error);
+        console.error('❌ [MTSScanner] Error al iniciar la cámara:', error);
       }
     };
 
@@ -116,6 +149,7 @@ export const QrCamera: React.FC<QrCameraProps> = ({
     // Cleanup al desmontar o cerrar
     return () => {
       if (codeReaderRef.current) {
+        console.log('🧹 [MTSScanner] Limpiando recursos del escáner (componente desmontado)');
         codeReaderRef.current.reset();
       }
     };

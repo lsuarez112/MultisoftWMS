@@ -23,43 +23,43 @@ export default defineConfig(({ command, mode }) => {
         port: 5173,
         proxy: {
           '/api/auth': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
           },
           '/api/picking': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
           },
           '/api/pickingcontrol': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
           },
           '/api/packing': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
           },
           '/api/packingcontrol': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
           },
           '/api/config': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
           },
           '/api/remito': {
-            target: 'http://localhost:30501',
+            target: 'http://localhost:88',
             changeOrigin: true,
             xfwd: true,
             rewrite: (path) => path.replace(/^\/api/, '')
